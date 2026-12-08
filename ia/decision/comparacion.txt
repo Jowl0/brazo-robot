@@ -1,0 +1,14 @@
+destino: la meta de la arena
+juego 0.0°  | algoritmo: 300/300, a la primera 69 %, 10.5 s, 3.7 mm  | red: 300/300, a la primera 80 %, 8.2 s, 2.4 mm
+juego 1.0°  | algoritmo: 300/300, a la primera 68 %, 10.9 s, 3.3 mm  | red: 300/300, a la primera 83 %, 7.9 s, 1.8 mm
+juego 1.5°  | algoritmo: 299/300, a la primera 66 %, 10.9 s, 3.1 mm  | red: 300/300, a la primera 83 %, 8.0 s, 1.7 mm
+juego 2.0°  | algoritmo: 296/300, a la primera 63 %, 11.1 s, 2.9 mm  | red: 300/300, a la primera 82 %, 8.1 s, 1.8 mm
+juego 3.0°  | algoritmo: 289/300, a la primera 61 %, 10.9 s, 2.8 mm  | red: 300/300, a la primera 83 %, 8.2 s, 2.4 mm
+juego 4.0°  | algoritmo: 275/300, a la primera 59 %, 10.9 s, 3.1 mm  | red: 300/300, a la primera 76 %, 8.8 s, 2.4 mm
+destino al azar
+juego 0.0°  | algoritmo: 300/300, a la primera 69 %, 11.1 s, 3.8 mm  | red: 300/300, a la primera 75 %, 8.7 s, 2.6 mm
+juego 1.0°  | algoritmo: 299/300, a la primera 71 %, 11.4 s, 3.3 mm  | red: 300/300, a la primera 78 %, 8.4 s, 1.8 mm
+juego 1.5°  | algoritmo: 292/300, a la primera 65 %, 11.6 s, 3.2 mm  | red: 299/300, a la primera 77 %, 8.5 s, 1.8 mm
+juego 2.0°  | algoritmo: 281/300, a la primera 61 %, 12.2 s, 3.0 mm  | red: 300/300, a la primera 79 %, 8.5 s, 1.9 mm
+juego 3.0°  | algoritmo: 269/300, a la primera 63 %, 11.2 s, 3.2 mm  | red: 299/300, a la primera 78 %, 8.5 s, 2.5 mm
+juego 4.0°  | algoritmo: 257/300, a la primera 53 %, 11.7 s, 3.6 mm  | red: 299/300, a la primera 71 %, 9.3 s, 3.2 mm

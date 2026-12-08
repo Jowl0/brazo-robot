@@ -1,0 +1,6 @@
+/home/jowl/Documents/IA_esfm/brazo-robot/ia/vision/objetos/o30.xml 9.363e-05 7.803e-05 1.909e-23 3.060e-24 4.923e-24
+/home/jowl/Documents/IA_esfm/brazo-robot/ia/vision/objetos/o31.xml 2.200e-05 2.200e-05 -1.373e-24 -1.628e-24 1.010e-24
+/home/jowl/Documents/IA_esfm/brazo-robot/ia/vision/objetos/o32.xml 3.281e-05 3.282e-05 -6.159e-25 1.613e-24 1.007e-23
+/home/jowl/Documents/IA_esfm/brazo-robot/ia/vision/objetos/o33.xml 3.641e-05 3.641e-05 -1.453e-22 4.971e-07 -9.804e-24
+/home/jowl/Documents/IA_esfm/brazo-robot/ia/vision/objetos/o34.xml 5.384e-05 2.717e-05 -4.975e-24 -1.914e-24 6.363e-24
+/home/jowl/Documents/IA_esfm/brazo-robot/ia/vision/objetos/o35.xml 5.957e-05 5.957e-05 3.380e-24 -1.380e-24 9.437e-25

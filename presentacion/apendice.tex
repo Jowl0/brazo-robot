@@ -1,0 +1,485 @@
+\documentclass[10pt,aspectratio=169]{beamer}
+
+% Compilar con LuaLaTeX:  latexmk main.tex
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{csquotes}
+\usetheme{eink}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{figuras/}}
+
+\lstdefinelanguage{Rust}{
+  keywords={fn,let,mut,if,else,match,for,in,while,loop,return,pub,struct,impl,self,Self,use,as,const,true,false,Some,None},
+  sensitive=true, comment=[l]{//}, morestring=[b]"}
+% Ventanas de código: py; pseudocódigo: ps
+\newcommand{\codigofuente}{\ttfamily\fontsize{6.3}{7.6}\selectfont\color{ink}}
+\newtcblisting{cpp}[2][]{inkwin, listing only, left=1.8mm, right=1.8mm, top=1mm, bottom=1mm,
+  title={#2}, colbacktitle=ink, bottomrule=\inkthick,
+  listing options={style=eink,language=C++,basicstyle=\codigofuente}, #1}
+\newtcblisting{py}[2][]{inkwin, listing only, left=1.8mm, right=1.8mm, top=1mm, bottom=1mm,
+  title={#2}, colbacktitle=ink, bottomrule=\inkthick,
+  listing options={style=eink,language=Python,basicstyle=\codigofuente}, #1}
+\newtcblisting{rs}[2][]{inkwin, listing only, left=1.8mm, right=1.8mm, top=1mm, bottom=1mm,
+  title={#2}, colbacktitle=ink, bottomrule=\inkthick,
+  listing options={style=eink,language=Rust,basicstyle=\codigofuente}, #1}
+\lstdefinelanguage{Pseudo}{morekeywords={si,no,para,cada,regresa,según,mientras},
+  sensitive=true, comment=[l]{\#}, literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {¿}{{\textquestiondown}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {→}{{$\to$}}1 {←}{{$\leftarrow$}}1 {·}{{$\cdot$}}1 {×}{{$\times$}}1 {²}{{$^2$}}1 {−}{{$-$}}1 {°}{{$^\circ$}}1}
+\newtcblisting{ps}[2][]{inkwin, listing only, left=1.8mm, right=1.8mm, top=1mm, bottom=1mm,
+  title={pseudocódigo · #2}, colbacktitle=ink, bottomrule=\inkthick,
+  listing options={style=eink,language=Pseudo,basicstyle=\codigofuente\fontsize{7}{8.6}\selectfont}, #1}
+\usetikzlibrary{backgrounds,decorations.pathreplacing}
+\tikzset{caja/.style={inkwin, minimum width=24mm, minimum height=10mm, align=center, font=\small},
+         llena/.style={caja, fill=ink, text=paper}}
+% capa de la red Ojo: \bloque{nombre}{(x,y)}{lado}{relleno}{texto}
+\newcommand{\bloque}[5]{\node[draw=ink, line width=0.8pt, fill=#4, text=#5, minimum width=#3mm, minimum height=#3mm, inner sep=0.3mm] (#1) at #2 {};}
+\newcommand{\ejemplo}[1]{\begin{ventanat}{ejemplo}\footnotesize #1\end{ventanat}}
+
+\title{Un brazo que aprende a acomodar objetos}
+\subtitle{Material de apoyo: firmware y geometría}
+\author{Joel Reyes García \and Rodrigo Sosa Mendoza}
+\institute{Fundamentos de Inteligencia Artificial}
+\date{Diciembre de 2026}
+\titlegraphic{\includegraphics[height=\paperheight]{portada.png}}
+\piedeportada{Impreso en 3D, con ESP32 y cámara de celular}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+
+% ============================================================
+\section{Firmware y geometría}
+% ============================================================
+
+\begin{frame}{La idea: la IA decide, el firmware protege}
+  \centering
+  \begin{tikzpicture}[node distance=5mm and 6mm]
+    \node[caja] (m) {\textbf{Manual}\\[-0.5mm]\scriptsize flechas del panel};
+    \node[caja, right=of m] (a) {\textbf{Algoritmo}\\[-0.5mm]\scriptsize reglas escritas a mano};
+    \node[llena, right=of a] (r) {\textbf{Red neuronal}\\[-0.5mm]\scriptsize aprendió sola};
+    \node[font=\scriptsize, above=2mm of a] {capa intercambiable: \emph{quién decide}};
+    \node[inkwin, minimum width=94mm, minimum height=11mm, below=11mm of a, align=center] (f)
+      {\textbf{Firmware de la ESP32} --- \small cinemática · seguridad · peso · pulsos};
+    \node[font=\scriptsize, below=2mm of f] {capa fija: \emph{qué es seguro}};
+    \foreach \n in {m,a,r} \draw[inkflecha] (\n.south) -- (\n.south |- f.north);
+  \end{tikzpicture}
+
+  \vspace{4mm}
+  \begin{itemize}
+    \setlength{\itemsep}{0.3em}
+    \item Los tres hablan el mismo idioma: \textbf{«pon la pinza en este punto»}.
+    \item Si la red se equivoca, \alert{el firmware protege el brazo}.
+  \end{itemize}
+\end{frame}
+
+
+\begin{frame}{Un ciclo completo}
+  \centering
+  \begin{tikzpicture}[node distance=4mm and 4.5mm]
+    \node[caja] (c) {\textbf{celular}\\[-0.5mm]\scriptsize foto cada 0.12 s};
+    \node[llena, right=of c] (o) {\textbf{visión}\\[-0.5mm]\scriptsize dónde está};
+    \node[llena, right=of o] (d) {\textbf{decisión}\\[-0.5mm]\scriptsize qué hacer};
+    \node[caja, right=of d] (e) {\textbf{ESP32}\\[-0.5mm]\scriptsize cada 20 ms};
+    \node[caja, right=of e] (s) {\textbf{servos}\\[-0.5mm]\scriptsize pulsos};
+    \draw[inkflecha] (c) -- (o); \draw[inkflecha] (o) -- (d);
+    \draw[inkflecha] (d) -- node[above, font=\tiny]{orden} (e); \draw[inkflecha] (e) -- (s);
+    \draw[inkflecha, dashed] (e.south) -- ++(0,-7mm) -| node[pos=0.25, below, font=\scriptsize]{«ya llegué», microswitch} (d.south);
+  \end{tikzpicture}
+
+  \vspace{5mm}
+  \begin{itemize}
+    \setlength{\itemsep}{0.35em}
+    \item En la \textbf{laptop}: la visión y la decisión, 50 veces por segundo.
+    \item En la \textbf{ESP32}: todo lo que protege al brazo.
+    \item Entre las dos, WiFi: la ESP32 crea su propia red y recibe por UDP.
+  \end{itemize}
+\end{frame}
+
+
+
+\begin{frame}[fragile]{Los mensajes: qué entra y qué sale}
+  \begin{columns}[T]
+    \begin{column}{0.5\linewidth}
+\begin{ps}{la laptop manda}
+número de orden        # siempre sube
+modo                   # mover, pinza o centrar
+giro, distancia, altura, pinza
+\end{ps}
+\begin{ps}{la ESP32 contesta}
+última orden aceptada
+¿llegó?   ¿botón apretado?
+ángulos de los 5 motores
+dónde está la pinza: giro, distancia, altura
+\end{ps}
+    \end{column}
+    \begin{column}{0.45\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item Mensajes chicos y fijos: 25 bytes de ida, 36 de vuelta.
+        \item \textbf{Modo pinza}: la laptop dice \emph{dónde}; la ESP32 calcula los ángulos.
+        \item \textbf{UDP}: una orden atrasada ya no sirve; mejor perderla que esperarla.
+      \end{itemize}
+      \ejemplo{Orden 812, modo 1: \texttt{(0.6, 0.135, 0.0245, 0, -0.25)}\\
+               = gira a 34°, a 13.5 cm, al piso, cierra.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Qué hace la ESP32 con cada orden}
+  \centering
+  \begin{tikzpicture}[node distance=5mm and 5mm, f/.style={caja, minimum width=23mm, font=\scriptsize}]
+    \node[llena, font=\scriptsize, minimum width=23mm] (o) {\textbf{orden}\\$(\theta, r, z, \text{dedo})$};
+    \node[f, right=of o] (r) {\textbf{recibe}\\¿válida y nueva?};
+    \node[f, right=of r] (v) {\textbf{zona segura}\\¿cabe en la zona?};
+    \node[f, right=of v] (m) {\textbf{camino}\\un paso en línea recta};
+    \node[f, below=9mm of m] (a) {\textbf{cinemática inversa}\\punto $\to$ 4 ángulos};
+    \node[f, left=of a] (l) {límite\\0.06 rad por ciclo};
+    \node[f, left=of l] (fu) {\textbf{choques}\\¿choca?};
+    \node[llena, font=\scriptsize, minimum width=23mm, left=of fu] (p) {\textbf{pulsos}\\500--2500 µs};
+    \draw[inkflecha] (o) -- (r); \draw[inkflecha] (r) -- (v); \draw[inkflecha] (v) -- (m);
+    \draw[inkflecha] (m) -- (a); \draw[inkflecha] (a) -- (l); \draw[inkflecha] (l) -- (fu); \draw[inkflecha] (fu) -- (p);
+    \draw[inkflecha, dashed] (r.north) -- ++(0,4mm) node[above, font=\scriptsize]{si no: se ignora};
+    \draw[inkflecha, dashed] (fu.south) -- ++(0,-4mm) node[below right, xshift=-6mm, font=\scriptsize]{si choca: solo mueve los motores que no empeoran};
+    \draw[inkflecha, dashed] (p.south) -- ++(0,-4mm) node[below, font=\scriptsize]{+ reporte};
+  \end{tikzpicture}
+
+  \vspace{3mm}
+  \small Todo esto pasa \textbf{cada 20 ms}. La red solo pone la orden; lo demás es del firmware.
+\end{frame}
+
+\begin{frame}[fragile]{Lo que pasa cada 20 ms}
+  \begin{columns}[T]
+    \begin{column}{0.58\linewidth}
+\begin{ps}{cada 20 ms en la ESP32}
+si no oye a la laptop en 0.5 s → se queda quieto
+objetivo = siguiente punto del camino
+cada motor avanza hacia su ángulo (máx. 0.06 rad)
+si eso sale de la zona segura:
+    mueve solo los motores que pueden
+manda los pulsos a los servos
+\end{ps}
+    \end{column}
+    \begin{column}{0.37\linewidth}
+      \begin{enumerate}
+        \setlength{\itemsep}{0.4em}
+        \item Sin señal: \textbf{no se mueve}.
+        \item Cada motor avanza poco a poco: máximo \textbf{0.06 rad} por ciclo (3 rad/s).
+        \item Nunca sale de su rango ni de la zona segura.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Hasta dónde llega: la zona segura}
+  \begin{columns}[c]
+    \begin{column}{0.56\linewidth}
+      \centering
+      \begin{tikzpicture}[x=0.034cm, y=0.034cm, font=\scriptsize]
+        \fill[inactive!35] (0,0) -- (0,69) -- (64,69) -- (90,19.6) -- (90,0) -- cycle;
+        \node at (40,35) {columna};
+        \fill[inactive!35] (180,0) rectangle (186,51); \node[above] at (183,51) {pared};
+        \draw[ink, line width=0.8pt] (-5,0) -- (200,0) node[right]{piso};
+        \filldraw[fill=ink!12, draw=ink, line width=1pt] (105,24.5) -- (105,133) -- (136.2,133)
+          -- plot[domain=136.2:165, samples=25] (\x, {100*sqrt(3.1329-(\x/100)^2)+20}) -- (165,24.5) -- cycle;
+        \draw[ink, dashed] (150,24.5) -- (150,133) node[above]{150: cargando};
+        \fill[ink] (0,84) circle (2); \node[left] at (0,84) {hombro};
+        \draw[ink] (105,0) -- ++(0,-4) node[below]{105}; \draw[ink] (165,0) -- ++(0,-4) node[below]{165};
+        \node[left] at (105,133) {133}; \node[left] at (105,24.5) {24.5};
+        \node[right] at (166,84) {84};
+        % dos órdenes recortadas
+        \fill[ink] (198,110) circle (2); \draw[inkflecha] (198,110) -- (166.5,85.5); \node[above] at (198,112) {pide $(198, 110)$};
+        \fill[ink] (122,160) circle (2); \draw[inkflecha] (122,160) -- (122,134); \node[right] at (124,160) {pide 160 de alto};
+        \node at (127,70) {\textbf{zona}};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.4em}
+        \item Vista de lado: $r$ = distancia al centro, $z$ = altura de la pinza (mm).
+        \item Si la orden cae afuera, el firmware la \textbf{recorta al borde}: no la rechaza.
+        \item El borde curvo: el brazo estirado no sube; $z \le \sqrt{177^2 - r^2} + 20$.
+        \item Cargando, no pasa de \textbf{150 mm}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Hasta dónde llega: vista desde arriba}
+  \begin{columns}[c]
+    \begin{column}{0.5\linewidth}
+      \centering
+      \begin{tikzpicture}[x=0.0135cm, y=0.0135cm, font=\scriptsize]
+        \draw[ink, line width=2pt] (0,0) circle (183);
+        \fill[ink!12, even odd rule] (0,0) circle (165) (0,0) circle (105);
+        \draw[ink] (0,0) circle (165) (0,0) circle (105);
+        \draw[ink, dashed] (0,0) circle (150);
+        \draw[ink, dotted, line width=1pt] (0,0) circle (140);
+        \fill[inactive!50] (0,0) circle (64); \node at (0,0) {columna};
+        \draw[inkflecha] (0,0) ++(30:64) -- (30:105) node[pos=0.6, above, sloped]{105};
+        \draw[inkflecha] (0,0) ++(-30:105) -- (-30:165) node[pos=0.5, below, sloped]{165};
+        \fill[ink] (75:125) circle (5); \node[right] at (75:128) {objeto};
+        \draw[ink, line width=1.2pt] (0,0) -- (75:110);
+        \node[above] at (90:183) {pared, 183};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item El área gris es donde \textbf{puede estar la pinza}: un anillo de 105 a 165 mm.
+        \item El giro $\theta$ no tiene límite práctico: la base da casi la vuelta completa ($\pm 185°$).
+        \item \textbf{Línea discontinua}: 150 mm, máximo cargando.
+        \item \textbf{Punteada}: 140 mm, lo más lejos que se acepta como destino. Así el objeto no queda pegado a la pared.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{La zona segura, en pseudocódigo}
+  \begin{columns}[T]
+    \begin{column}{0.52\linewidth}
+\begin{ps}{zona segura}
+distancia = entre el mínimo y el máximo
+altura    = entre el piso y el techo,
+            sin pasar el alcance (17.7 cm)
+\end{ps}
+      \vspace{2mm}
+      \[ z_{\max}(r) = \min\!\left(0.133,\ \sqrt{0.177^2 - r^2} + 0.020\right) \]
+    \end{column}
+    \begin{column}{0.43\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item La distancia queda entre \textbf{105 y 165 mm}: más cerca choca con la columna; más lejos, con la pared.
+        \item Entre más lejos, \textbf{menos alto}: el brazo estirado no llega arriba. Es un círculo de 177 mm.
+      \end{itemize}
+      \ejemplo{$\sqrt{0.177^2 - 0.165^2} + 0.020 = 0.084$\\
+               Estirado al máximo, sube solo hasta \textbf{84 mm}.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Cuando carga algo}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+\begin{ps}{cuando carga algo}
+si la pinza está cerrada:   # carga algo
+    se estira menos
+distancia = la pedida, con ese tope
+recorta(distancia, altura)
+\end{ps}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item Con la pinza \textbf{cerrada y en alto}: máximo 150 mm. Si el objeto se resbala, cae \alert{adentro} de la arena.
+        \item En el piso no lo empuja hacia afuera.
+        \item \textbf{Abriendo} también cuenta como cerrada, hasta que el dedo termina de abrir.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Moverse en línea recta}
+  \begin{columns}[T]
+    \begin{column}{0.56\linewidth}
+\begin{ps}{moverse en línea recta}
+d = punto pedido − punto actual
+f = cuánto de d cabe en 20 ms
+si los motores ya alcanzaron al punto:
+    punto += d × f      # en línea recta
+ángulos = angulos(punto)
+\end{ps}
+    \end{column}
+    \begin{column}{0.39\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.4em}
+        \item No salta al destino: mueve un \textbf{punto} poco a poco, en línea recta.
+        \item Velocidad máxima: 2.5 rad/s girando y 0.2 m/s en distancia y altura.
+        \item $k$ = cuántos ciclos necesita; cada ciclo avanza $1/k$ del camino.
+      \end{itemize}
+      \ejemplo{Estirar 3 cm: $k = 0.15\,\text{s} / 0.02 = 7.5$ ciclos = \textbf{150 ms}, 4 mm por ciclo.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Esquema: un movimiento, ciclo por ciclo}
+  \begin{columns}[c]
+    \begin{column}{0.52\linewidth}
+      \centering
+      \begin{tikzpicture}[x=0.06cm, y=0.06cm, font=\scriptsize]
+        \draw[ink, line width=0.8pt] (110,15) -- (160,15) node[right]{piso};
+        \foreach \k in {0,...,15} { \fill[ink] ({120+30*min(\k/15.1,1)}, {85-60.5*min(\k/15.1,1)}) circle (0.9); }
+        \fill[ink] (150,24.5) circle (1.6);
+        \node[left] at (119,85) {inicio $(120, 85)$};
+        \node[right] at (151,25) {orden $(150, 24.5)$};
+        \draw[ink, dashed] (120,85) -- (150,85) -- (150,24.5);
+        \node[above] at (135,85) {$\Delta r = 30$};
+        \node[right] at (150,55) {$\Delta z = -60.5$};
+        \node[left, align=right] at (131,50) {un punto\\cada 20 ms};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.43\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.4em}
+        \item Cada eje calcula cuántos ciclos necesita a 0.2 m/s:
+          \[ k_r = \tfrac{0.030/0.2}{0.02} = 7.5 \]
+          \[ k_z = \tfrac{0.0605/0.2}{0.02} = 15.1 \]
+        \item Manda el \textbf{más lento}: $k = 15.1$. Los dos ejes avanzan $1/k$ por ciclo y llegan juntos: \alert{línea recta}.
+        \item Tarda $15.1 \times 20 = $ \textbf{302 ms}. Al llegar, el reporte dice \texttt{llegó}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{La geometría: la pinza siempre vertical}
+  \begin{columns}[c]
+    \begin{column}{0.48\linewidth}
+      \centering
+      \begin{tikzpicture}[scale=1.25, line cap=round]
+        \draw[inactive, line width=0.6pt] (-0.4,0) -- (2.4,0) node[right, font=\scriptsize, text=ink]{piso};
+        \coordinate (H) at (0,0.84); \coordinate (C) at ({0.9*cos(57.75)},{0.84+0.9*sin(57.75)});
+        \coordinate (M) at ($(C)+({0.9*cos(-14.88)},{0.9*sin(-14.88)})$); \coordinate (P) at ($(M)+(0,-0.64)$);
+        \draw[ink, line width=3pt] (H) -- (C) -- (M) -- (P);
+        \foreach \p in {H,C,M} \fill[paper, draw=ink, line width=1pt] (\p) circle (0.07);
+        \draw[ink, line width=1pt] (0,0) -- (H);
+        \node[left, font=\scriptsize] at (H) {hombro};
+        \node[above left, font=\scriptsize] at (C) {codo};
+        \node[above right, font=\scriptsize] at (M) {muñeca};
+        \node[right, font=\scriptsize] at (P) {objeto};
+        \node[font=\scriptsize, rotate=57.75, above] at ($(H)!0.5!(C)$) {$L_1$ = 90};
+        \node[font=\scriptsize, rotate=-14.88, above] at ($(C)!0.5!(M)$) {$L_2$ = 90};
+        \node[font=\scriptsize, right] at ($(M)!0.5!(P)$) {64};
+        \draw[inkflecha, line width=0.6pt] (0,0.25) -- node[below, font=\scriptsize]{$r$} ($(P|-0,0.25)$);
+        \node[font=\scriptsize, left] at (0,0.42) {84};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item La pinza baja \textbf{siempre vertical}: así el problema se reduce a llevar la \emph{muñeca} a un punto.
+        \item La muñeca está 64 mm arriba del objeto, y el hombro a 84 mm del piso. La altura que importa es
+              \[ h = z + 0.064 - 0.084 \]
+        \item Quedan dos eslabones iguales ($L = 90$ mm) que deben llegar a $(r, h)$: \alert{un triángulo}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Cinemática inversa: de un punto a ángulos}
+  \begin{columns}[T]
+    \begin{column}{0.53\linewidth}
+\begin{ps}{cinemática inversa}
+h = altura respecto al hombro
+c = (r² + h² − 2L²) / 2L²   # cosenos
+si |c| > 1:  no llega
+codo   = −arccos(c)
+hombro = atan2(h, r)
+         − atan2(L sen codo, L + L cos codo)
+muñeca = −90° − hombro − codo
+\end{ps}
+    \end{column}
+    \begin{column}{0.42\linewidth}
+      \textbf{Codo} (ley de cosenos):
+      \[ \cos e = \frac{r^2 + h^2 - 2L^2}{2L^2} \]
+      \textbf{Hombro}: el ángulo hacia el punto menos el que mete el codo.
+      \[ s = \operatorname{atan2}(h, r) - \operatorname{atan2}(L\sin e,\ L + L\cos e) \]
+      \textbf{Muñeca}: lo que falta para sumar $-90°$ (vertical).
+      \[ w = -\tfrac{\pi}{2} - s - e \]
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Ejemplo a mano: la postura de reposo}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+      Pinza a $r = 0.135$ m, objeto a $z = 0.073$ m:
+      \begin{align*}
+        h &= 0.073 + 0.064 - 0.084 = 0.053 \\
+        \cos e &= \frac{0.018225 + 0.002809 - 0.0162}{0.0162} = 0.2984 \\
+        e &= -\arccos(0.2984) = -1.268 \text{ rad} = \mathbf{-72.6°} \\
+        s &= 0.3741 - (-0.6339) = 1.008 \text{ rad} = \mathbf{57.8°} \\
+        w &= -90° - 57.8° + 72.6° = \mathbf{-75.1°}
+      \end{align*}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \inkstat{$-90°$}{$57.8 - 72.6 - 75.1$: la pinza queda vertical}
+      \centering\includegraphics[width=0.5\linewidth]{brazo_lado.png}\\
+      \scriptsize esa misma postura, en el simulador
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{La pinza baja de lado}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+\begin{ps}{de un punto a 5 ángulos}
+recorta(distancia, altura)
+hombro, codo, muñeca = alcanza(distancia, altura)
+base  = giro + un poco      # la pinza baja de lado
+pinza = la apertura pedida
+\end{ps}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item La pinza abre de un solo lado. Centrada sobre el objeto, el dedo fijo le caería encima.
+        \item Por eso la base gira un poco de más: 11 mm medidos sobre el arco, $\Delta\theta = 0.011 / r$.
+      \end{itemize}
+      \ejemplo{A 135 mm: $0.011 / 0.135 = 0.081$ rad = \textbf{4.7°} de más.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Resumen: de la red al firmware y de regreso}
+  \centering
+  \begin{tikzpicture}[node distance=4mm and 12mm]
+    \node[llena, minimum width=30mm] (r) {\textbf{red \texttt{decide}}\\[-0.5mm]\scriptsize 11 salidas};
+    \node[caja, right=of r, minimum width=46mm] (o) {\textbf{Orden}\\[-0.5mm]\scriptsize giro, distancia, altura, dedo};
+    \node[caja, right=of o, minimum width=26mm] (e) {\textbf{ESP32}};
+    \node[caja, below=8mm of o, minimum width=46mm] (p) {\textbf{Reporte}\\[-0.5mm]\scriptsize llegó · microswitch · punto};
+    \draw[inkflecha] (r) -- (o); \draw[inkflecha] (o) -- (e);
+    \draw[inkflecha] (e) |- (p); \draw[inkflecha] (p) -| node[pos=0.75, left, font=\scriptsize]{x[19], x[21]} (r);
+  \end{tikzpicture}
+
+  \vspace{5mm}
+  \begin{itemize}
+    \setlength{\itemsep}{0.35em}
+    \item La red \textbf{solo elige un punto}; el firmware lo vuelve seguro y lo recorre.
+    \item Lo que contesta entra como \textbf{entrada} de la red: «ya llegué» y «toqué algo».
+    \item Por eso la red no necesita saber de ángulos, pulsos ni choques.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{De PyTorch a Rust: la misma red en todos lados}
+  \begin{columns}[T]
+    \begin{column}{0.5\linewidth}
+\begin{py}{entrena.py · guarda()}
+for l in capas_lineales:
+    o.write(l.weight.numpy().astype('<f4').tobytes()
+          + l.bias.numpy().astype('<f4').tobytes())
+\end{py}
+\begin{ps}{usar la red}
+para cada capa:
+    y = W · x + b
+    si no es la última:  y = max(y, 0)   # ReLU
+    x = y
+regresa x
+\end{ps}
+    \end{column}
+    \begin{column}{0.45\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item Los pesos se guardan como números \texttt{float32} seguidos en \texttt{red.bin}.
+        \item Rust los lee y multiplica: unas 15 líneas, \textbf{sin librerías}.
+        \item Compilado a WebAssembly, corre en el navegador del celular: el panel usa la misma red que se entrenó.
+        \item 50 decisiones por segundo, sin GPU.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+\end{document}

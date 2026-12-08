@@ -1,0 +1,1402 @@
+\documentclass[10pt,aspectratio=169]{beamer}
+
+% Compilar con LuaLaTeX:  latexmk main.tex
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{csquotes}
+\usetheme{eink}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{figuras/}}
+
+\lstdefinelanguage{Rust}{
+  keywords={fn,let,mut,if,else,match,for,in,while,loop,return,pub,struct,impl,self,Self,use,as,const,true,false,Some,None},
+  sensitive=true, comment=[l]{//}, morestring=[b]"}
+% Ventanas de código: py; pseudocódigo: ps
+\newcommand{\codigofuente}{\ttfamily\fontsize{6.3}{7.6}\selectfont\color{ink}}
+\newtcblisting{cpp}[2][]{inkwin, listing only, left=1.8mm, right=1.8mm, top=1mm, bottom=1mm,
+  title={#2}, colbacktitle=ink, bottomrule=\inkthick,
+  listing options={style=eink,language=C++,basicstyle=\codigofuente}, #1}
+\newtcblisting{py}[2][]{inkwin, listing only, left=1.8mm, right=1.8mm, top=1mm, bottom=1mm,
+  title={#2}, colbacktitle=ink, bottomrule=\inkthick,
+  listing options={style=eink,language=Python,basicstyle=\codigofuente}, #1}
+\newtcblisting{rs}[2][]{inkwin, listing only, left=1.8mm, right=1.8mm, top=1mm, bottom=1mm,
+  title={#2}, colbacktitle=ink, bottomrule=\inkthick,
+  listing options={style=eink,language=Rust,basicstyle=\codigofuente}, #1}
+\lstdefinelanguage{Pseudo}{morekeywords={si,no,para,cada,regresa,según,mientras},
+  sensitive=true, comment=[l]{\#}, literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {¿}{{\textquestiondown}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {→}{{$\to$}}1 {←}{{$\leftarrow$}}1 {·}{{$\cdot$}}1 {×}{{$\times$}}1 {²}{{$^2$}}1 {−}{{$-$}}1 {°}{{$^\circ$}}1}
+\newtcblisting{ps}[2][]{inkwin, listing only, left=1.8mm, right=1.8mm, top=1mm, bottom=1mm,
+  title={pseudocódigo · #2}, colbacktitle=ink, bottomrule=\inkthick,
+  listing options={style=eink,language=Pseudo,basicstyle=\codigofuente\fontsize{7}{8.6}\selectfont}, #1}
+\usetikzlibrary{backgrounds,decorations.pathreplacing}
+\tikzset{caja/.style={inkwin, minimum width=24mm, minimum height=10mm, align=center, font=\small},
+         llena/.style={caja, fill=ink, text=paper}}
+% capa de la red Ojo: \bloque{nombre}{(x,y)}{lado}{relleno}{texto}
+\newcommand{\bloque}[5]{\node[draw=ink, line width=0.8pt, fill=#4, text=#5, minimum width=#3mm, minimum height=#3mm, inner sep=0.3mm] (#1) at #2 {};}
+\newcommand{\ejemplo}[1]{\begin{ventanat}{ejemplo}\footnotesize #1\end{ventanat}}
+
+\title{Un brazo que aprende a acomodar objetos}
+\subtitle{Imitación, visión y evolución para un brazo robótico}
+\author{Joel Reyes García \and Rodrigo Sosa Mendoza}
+\institute{Fundamentos de Inteligencia Artificial}
+\date{Diciembre de 2026}
+\titlegraphic{\includegraphics[height=\paperheight]{portada.png}}
+\piedeportada{Impreso en 3D, con ESP32 y cámara de celular}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+\begin{frame}{Contenido}
+  \tableofcontents
+\end{frame}
+
+% ============================================================
+\section{El brazo y sus datos}
+% ============================================================
+
+
+\begin{frame}{El reto}
+  \begin{columns}[c]
+    \begin{column}{0.5\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item Un celular mira la arena desde arriba.
+        \item El brazo debe \alert{encontrar}, \alert{tomar} y \alert{dejar} el objeto donde
+              el usuario toque.
+        \item El mundo real estorba:
+          \begin{itemize}
+            \item engranes con \textbf{juego} (hasta 4°),
+            \item WiFi con \textbf{retraso} y paquetes perdidos,
+            \item una cámara que ve con \textbf{ruido} y tarde.
+          \end{itemize}
+        \item Primero un cubo con códigos; luego \textbf{cualquier objeto}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\linewidth}
+      \begin{ventanat}{lo que ve el celular}
+        \centering\includegraphics[width=0.8\linewidth]{telefono.png}
+      \end{ventanat}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{El brazo}
+  \begin{columns}[c]
+    \column{0.42\textwidth}
+    \centering\includegraphics[height=56mm]{portada.png}
+    \column{0.55\textwidth}
+    \footnotesize
+    \begin{itemize}
+      \setlength{\itemsep}{0.15em}
+      \item Lo \textbf{diseñamos e imprimimos en 3D} nosotros (PETG).
+      \item \textbf{5 motores} (servos): base, hombro, codo, muñeca y pinza.
+      \item Una \textbf{ESP32}, un microcontrolador con WiFi, mueve los motores.
+      \item Un \textbf{celular} arriba hace de cámara.
+      \item Un \textbf{botón} en la pinza avisa si tiene algo.
+      \item Una \textbf{arena} redonda con el objeto y la meta.
+    \end{itemize}
+    \vspace{0mm}
+    \begin{ventanat}{el proyecto}\scriptsize
+      El brazo es el medio. El proyecto es estudiar \textbf{qué datos tiene}, \textbf{cómo conseguir muchos} y \textbf{cómo aprender de ellos} a controlarlo.
+    \end{ventanat}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Sin IA: cómo se mueve el brazo}
+  \centering
+  \begin{tikzpicture}[node distance=4mm and 5mm, every node/.style={font=\scriptsize}]
+    \node[caja, minimum width=27mm, minimum height=16mm] (q) {\textbf{tú}\\flechas o control\\botón de la pinza};
+    \node[caja, minimum width=30mm, minimum height=16mm, right=of q] (o) {\textbf{orden}, cada 20 ms\\giro, distancia,\\altura, pinza};
+    \node[caja, minimum width=30mm, minimum height=16mm, right=of o] (e) {\textbf{ESP32}\\camino en línea recta,\\ángulos, zona segura};
+    \node[caja, minimum width=18mm, minimum height=16mm, right=of e] (m) {\textbf{5 motores}};
+    \draw[inkflecha] (q) -- (o); \draw[inkflecha] (o) -- (e); \draw[inkflecha] (e) -- (m);
+    \draw[inkflecha, dashed] (e.south) -- ++(0,-5mm) -| node[pos=0.25, below, font=\tiny]{regresa: ¿llegó?, botón de la pinza, ángulos, dónde está la pinza} (q.south);
+  \end{tikzpicture}
+
+  \vspace{4mm}
+  \begin{itemize}
+    \setlength{\itemsep}{0.3em}\small
+    \item La laptop manda una \textbf{orden 50 veces por segundo}, aunque no cambie. Si la ESP32 deja de oírla medio segundo, se detiene.
+    \item La orden \textbf{no son ángulos}: es un \textbf{punto} a donde llevar la pinza. Cada flecha mueve ese punto; un botón abre o cierra.
+    \item La ESP32 calcula los ángulos, avanza poco a poco y no deja salir de la zona segura.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Con IA: la red llena la misma orden}
+  \centering
+  \begin{tikzpicture}[node distance=4mm and 5mm, every node/.style={font=\scriptsize}]
+    \node[llena, minimum width=27mm, minimum height=16mm] (q) {\textbf{cámara + redes}\\qué hacer\\y cuánto corregir};
+    \node[caja, minimum width=30mm, minimum height=16mm, right=of q] (o) {\textbf{orden}, cada 20 ms\\giro, distancia,\\altura, pinza};
+    \node[caja, minimum width=30mm, minimum height=16mm, right=of o] (e) {\textbf{ESP32}\\camino en línea recta,\\ángulos, zona segura};
+    \node[caja, minimum width=18mm, minimum height=16mm, right=of e] (m) {\textbf{5 motores}};
+    \draw[inkflecha] (q) -- (o); \draw[inkflecha] (o) -- (e); \draw[inkflecha] (e) -- (m);
+    \draw[inkflecha, dashed] (e.south) -- ++(0,-5mm) -| node[pos=0.25, below, font=\tiny]{regresa: ¿llegó?, botón de la pinza, ángulos, dónde está la pinza} (q.south);
+  \end{tikzpicture}
+
+  \vspace{1mm}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \begin{ventanat}{lo que cambia}\scriptsize
+      Solo \textbf{quién llena la orden}: en lugar de tus flechas, las redes; también 50 veces por segundo. El brazo y la ESP32 no se enteran.
+    \end{ventanat}
+    \column{0.48\textwidth}
+    \begin{ventanat}{cómo adaptamos la red al brazo}\scriptsize
+      \textbf{Entra}: lo que reporta el brazo + la cámara (de 0 a 1) + lo que estaba haciendo.\\
+      \textbf{Sale}: 1 de 45 opciones, no ángulos.\\
+      \textbf{Chica}: corre sin GPU. Si falla, el firmware protege.
+    \end{ventanat}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{¿Por qué la red no mueve cada servo?}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \begin{ventanat}{por qué no le dimos esa libertad}\scriptsize
+      \begin{itemize}\setlength{\itemsep}{0.2em}
+        \item \textbf{Seguridad}: con ángulos sueltos puede chocar y romper engranes; tendría que aprender también a no romperse.
+        \item \textbf{Datos}: coordinar 5 motores continuos pide muchísimos más ejemplos. La trigonometría ya lo resuelve exacto: \emph{no se aprende lo que se puede calcular}.
+        \item \textbf{Del simulador al real}: cada servo real tiene juego y su propia calibración. Si la red manda un punto, la ESP32 absorbe esas diferencias.
+        \item \textbf{Se puede revisar}: una decisión entre 45 opciones se compara con el maestro; 5 ángulos no se leen.
+      \end{itemize}
+    \end{ventanat}
+    \column{0.44\textwidth}
+    \begin{ventanat}{lo que perdemos}\scriptsize
+      \begin{itemize}\setlength{\itemsep}{0.2em}
+        \item Solo hace lo que permiten las \textbf{45 opciones}: no inventa movimientos nuevos.
+        \item Por eso la maniobra para girar el triángulo la buscó la \textbf{evolución}, aparte.
+        \item Depende de que la geometría y la calibración estén bien.
+      \end{itemize}
+    \end{ventanat}
+    \vspace{-1mm}
+    \begin{ventanat}{a futuro}\scriptsize
+      Con datos reales, más libertad poco a poco: un punto libre, luego cada motor.
+    \end{ventanat}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Qué datos tiene el brazo}
+  \centering\footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{p{32mm}p{58mm}p{24mm}}
+    \toprule
+    De dónde & Qué dato & Cada cuánto \\
+    \midrule
+    Cámara del celular & una foto de la arena ($160{\times}160$) & 0.12 s \\
+    Motores (ESP32) & el ángulo de cada motor y dónde está la pinza & 20 ms \\
+    ESP32 & ¿ya llegó al punto que se le pidió? & 20 ms \\
+    Botón de la pinza & ¿tiene algo agarrado? & 20 ms \\
+    Quien lo usa & dónde quiere el objeto (la meta) & al tocar \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{4mm}
+  \begin{tikzpicture}[node distance=6mm]
+    \node[caja, font=\scriptsize] (e) {\textbf{estos datos}};
+    \node[llena, font=\scriptsize, right=of e] (q) {\textbf{?}\\qué hacer};
+    \node[caja, font=\scriptsize, right=of q] (o) {\textbf{una orden}\\giro, distancia, altura, pinza};
+    \draw[inkflecha] (e) -- (q); \draw[inkflecha] (q) -- (o);
+  \end{tikzpicture}
+
+  \vspace{2mm}
+  \small La pregunta de IA: \textbf{con estos datos, ¿qué orden mandar?}
+\end{frame}
+
+\begin{frame}{¿Cómo conseguir datos?}
+  \begin{columns}[T]
+    \column{0.47\textwidth}
+    \begin{ventanat}{con el brazo real}\scriptsize
+      \begin{itemize}\setlength{\itemsep}{0.2em}
+        \item Alguien lo maneja con flechas.
+        \item Unos cientos de intentos al día.
+        \item Desgasta motores y engranes.
+        \item Hay que anotar a mano qué estuvo bien.
+      \end{itemize}
+    \end{ventanat}
+    \column{0.47\textwidth}
+    \begin{ventanat}{en simulación}\scriptsize
+      \begin{itemize}\setlength{\itemsep}{0.2em}
+        \item El mismo brazo, con juego, retraso y ruido.
+        \item \textbf{Miles de intentos} sin romper nada.
+        \item Un \textbf{maestro} anota solo la respuesta correcta.
+        \item Recibe \textbf{la misma orden} que el real.
+      \end{itemize}
+    \end{ventanat}
+  \end{columns}
+
+  \vspace{2mm}
+  \centering
+  \begin{ventanat}{nuestra decisión}\scriptsize
+    Conseguir los datos en \textbf{simulación}, aprender ahí, y llevar lo aprendido al brazo real con el mismo mensaje.
+  \end{ventanat}
+\end{frame}
+
+\begin{frame}{Problema, objetivo e hipótesis}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \begin{ventanat}{problema}\scriptsize
+      Un brazo barato ---servos con juego, cámara de celular, WiFi--- debe encontrar, tomar y dejar un objeto. Las reglas escritas a mano funcionan\ldots\ hasta que el mundo es imperfecto.
+    \end{ventanat}
+    \vspace{0mm}
+    \begin{ventanat}{pregunta}\scriptsize
+      ¿Puede una red neuronal, entrenada \textbf{solo con datos que generamos nosotros}, controlar el brazo mejor que las reglas?
+    \end{ventanat}
+    \column{0.48\textwidth}
+    \begin{ventanat}{objetivos}\scriptsize
+      \begin{enumerate}\setlength{\itemsep}{0.1em}
+        \item Una \textbf{base de datos propia} del brazo, en simulación.
+        \item Una red que \textbf{decida}, imitando a un maestro.
+        \item Correcciones aprendidas de \textbf{sus intentos}.
+        \item \textbf{Ver} el objeto sin códigos.
+        \item Comparar con \textbf{los mismos 300 cubos}.
+      \end{enumerate}
+    \end{ventanat}
+    \vspace{0mm}
+    \begin{ventanat}{hipótesis}\scriptsize
+      Imitando, iguala a las reglas; aprendiendo de sus intentos, las \textbf{supera} con juego y ruido.
+    \end{ventanat}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Técnicas de la materia que combinamos}
+  \centering\footnotesize
+  \renewcommand{\arraystretch}{1.35}\begin{tabular}{p{52mm}p{24mm}p{48mm}}
+    \toprule
+    Técnica & Dónde & Qué aprende \\
+    \midrule
+    Red neuronal: \textbf{clasificación} & \textbf{decide} & qué hacer ahora \\
+    Red neuronal: \textbf{regresión} & \textbf{toma}, \textbf{deja} & cuántos milímetros corregir \\
+    Red \textbf{convolucional} (segmentación) & \textbf{Ojo} & dónde está y su forma \\
+    \textbf{Algoritmo evolutivo} & maniobra & 5 números de una maniobra \\
+    Aprendizaje por \textbf{imitación} (DAgger) & entrenamiento & cómo juntar datos útiles \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{3mm}
+  \begin{ventanat}{base de datos propia}\scriptsize
+    1\,034\,996 decisiones etiquetadas + 29\,664 intentos de tomar y dejar + fotos simuladas: todo generado por nosotros, sin etiquetar a mano. Se pueden ver en vivo en \textbf{datos.jowlab.com}.
+  \end{ventanat}
+\end{frame}
+
+\begin{frame}{¿Por qué no quedarnos con el algoritmo?}
+  \begin{columns}[T]
+    \column{0.45\textwidth}
+    \begin{ventanat}{el algoritmo sí funciona}\scriptsize
+      Reglas escritas a mano: mira, va, baja, cierra, levanta, lleva, suelta. Si falla, vuelve a mirar.\\[1mm]
+      \textbf{299 de 300} cubos en su lugar.
+    \end{ventanat}
+    \column{0.51\textwidth}
+    \begin{ventanat}{pero}\scriptsize
+      \begin{itemize}\setlength{\itemsep}{0.2em}
+        \item Solo \textbf{66\,\%} a la primera, y deja el cubo a \textbf{3.1 mm}.
+        \item Un cubo tomado en diagonal \textbf{gira dentro de la pinza} y queda hasta 8 mm corrido: ninguna regla lo prevé.
+        \item Con engranes más flojos (4°) \textbf{se cae}: 275 de 300.
+        \item Cada caso nuevo pide \textbf{otra regla a mano}; no mejora solo.
+        \item Solo ve cubos \textbf{con códigos} pegados.
+      \end{itemize}
+    \end{ventanat}
+  \end{columns}
+  \vspace{4mm}
+  \centering\small Cada uno de estos problemas es una etapa del proyecto.
+\end{frame}
+
+\begin{frame}{De las reglas a la evolución}
+  \centering\scriptsize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{p{36mm}p{42mm}p{48mm}}
+    \toprule
+    Etapa & Qué logró & Problema que quedaba \\
+    \midrule
+    \textbf{1. Algoritmo}\newline reglas a mano & 299 de 300; 66\,\% a la primera & no aprende; el cubo gira en la pinza \\
+    \textbf{2. Imitación}\newline copiar al maestro & la red aprende las reglas & copia también sus tropiezos; nunca ve sus errores: 48\,\% a la primera \\
+    \textbf{3. DAgger}\newline la red maneja, el maestro corrige & 79\,\% a la primera & siguen faltando milímetros \\
+    \textbf{4. Correcciones}\newline aprende de sus intentos & 83\,\%; 300 de 300 con engranes flojos; 1.7 mm & necesita códigos para ver \\
+    \textbf{5. Visión}\newline red Ojo & cualquier objeto, a 1.4 mm & el triángulo resbala en ciertos giros: 52\,\% a la primera \\
+    \textbf{6. Evolución}\newline busca una maniobra & triángulo: 91\,\% a la primera (97\,\% logrado) & --- \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Quién hace qué: la red decide, la geometría mueve}
+  \centering
+  \begin{tikzpicture}[node distance=3mm and 2.6mm, every node/.style={font=\scriptsize}]
+    \node[caja, minimum width=19mm] (c) {\textbf{cámara}\\dónde está\\[-0.3mm]\tiny $x, y$, giro del cubo\\[-0.6mm]\tiny $x, y$ de la meta};
+    \node[llena, minimum width=19mm, right=of c] (d) {\textbf{decide}\\qué hacer\\[-0.3mm]\tiny \texttt{[1, 0, 2]}\\[-0.6mm]\tiny «al cubo, abajo, abierta»};
+    \node[llena, minimum width=19mm, right=of d] (t) {\textbf{toma / deja}\\cuánto corregir\\[-0.3mm]\tiny $+2$ mm afuera};
+    \node[caja, minimum width=19mm, right=of t] (g) {\textbf{código fijo}\\un punto\\[-0.3mm]\tiny giro $=\operatorname{atan2}(y,x)$\\[-0.6mm]\tiny $r=\sqrt{x^2+y^2}$ + corrección};
+    \node[caja, minimum width=19mm, right=of g] (e) {\textbf{ESP32}\\ángulos\\[-0.3mm]\tiny cinemática inversa,\\[-0.6mm]\tiny zona segura};
+    \draw[inkflecha] (c) -- (d); \draw[inkflecha] (d) -- (t); \draw[inkflecha] (t) -- (g); \draw[inkflecha] (g) -- (e);
+    \draw[inkflecha, dashed] (e.south) -- ++(0,-4mm) -| node[pos=0.25, below, font=\tiny]{«ya llegué», botón de la pinza, altura} (d.south);
+    \draw[inkflecha, dashed] (c.north) -- ++(0,4mm) -| node[pos=0.25, above, font=\tiny]{la misma $x, y$} (g.north);
+  \end{tikzpicture}
+
+  \vspace{-1mm}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \begin{ventanat}{lo aprendido (relleno negro)}\scriptsize
+      \textbf{decide}: la estrategia, sin coordenadas.\\
+      \textbf{toma} y \textbf{deja}: los milímetros que la geometría no prevé.
+    \end{ventanat}
+    \column{0.48\textwidth}
+    \begin{ventanat}{lo calculado (borde)}\scriptsize
+      Dónde está: la cámara. Cómo llegar: trigonometría.\\
+      No se aprende lo que ya se puede calcular.
+    \end{ventanat}
+  \end{columns}
+\end{frame}
+
+% ============================================================
+\section{Metodología y base de datos}
+% ============================================================
+
+
+\begin{frame}{Metodología}
+  \centering
+  \begin{tikzpicture}[node distance=5mm and 4mm, f/.style={caja, minimum width=26mm, font=\scriptsize}, n/.style={llena, minimum width=26mm, font=\scriptsize}]
+    \node[f] (s) {\textbf{1. simulador}\\física del brazo\\(MuJoCo)};
+    \node[n, right=of s] (m) {\textbf{2. maestro}\\juega y etiqueta\\cada 20 ms};
+    \node[f, right=of m] (b) {\textbf{3. base de datos}\\1 millón de filas};
+    \node[n, right=of b] (e) {\textbf{4. entrenar}\\PyTorch};
+    \node[n, below=12mm of e] (r) {\textbf{5. la red maneja}\\y el maestro corrige};
+    \node[f, left=of r] (v) {\textbf{6. evaluar}\\300 cubos contra\\el algoritmo};
+    \node[f, left=of v, dashed] (br) {\textbf{7. brazo real}\\misma orden,\\mismo firmware};
+    \draw[inkflecha] (s) -- (m); \draw[inkflecha] (m) -- (b); \draw[inkflecha] (b) -- (e); \draw[inkflecha] (e) -- (r);
+    \draw[inkflecha, dashed] (r.north west) ++(0,0) -- node[left, font=\tiny, align=right]{DAgger:\\3 vueltas} (b.south east);
+    \draw[inkflecha] (r) -- (v); \draw[inkflecha] (v) -- (br);
+  \end{tikzpicture}
+
+  \vspace{5mm}
+  \begin{itemize}
+    \setlength{\itemsep}{0.3em}
+    \item Simular permite \textbf{miles de intentos} sin gastar ni romper el brazo.
+    \item El brazo real recibe \textbf{la misma orden} que el simulado: lo aprendido se lleva tal cual.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{La simulación: con qué está hecha}
+  \centering
+  \renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{ll}
+    \toprule
+    Tecnología & Para qué la usamos \\
+    \midrule
+    \textbf{Rust} & el simulador: rápido, miles de intentos en minutos \\
+    \textbf{MuJoCo} & la física: peso, choques, servos y las fotos simuladas \\
+    \textbf{Python + PyTorch} & entrenar las redes con lo que sale del simulador \\
+    \textbf{Next.js + three.js} & el panel para ver el brazo en 3D en el navegador \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{5mm}
+  {\small El brazo real y el simulado reciben la misma orden: lo que la red aprende en la PC sirve en el brazo.}
+\end{frame}
+
+\begin{frame}{Real o simulado: el mismo mensaje}
+  \centering
+  \begin{tikzpicture}[node distance=5mm and 9mm]
+    \node[llena, minimum width=28mm] (r) {\textbf{red \texttt{decide}}\\[-0.5mm]\scriptsize en la laptop};
+    \node[caja, above right=2mm and 16mm of r, minimum width=30mm] (e) {\textbf{ESP32 real}\\[-0.5mm]\scriptsize el brazo impreso};
+    \node[caja, below right=2mm and 16mm of r, minimum width=30mm] (s) {\textbf{brazo simulado}\\[-0.5mm]\scriptsize con física};
+    \node[right=4mm of s] {\includegraphics[height=17mm]{brazo_tres.png}};
+    \draw[inkflecha] (r.north east) -- node[above left, font=\scriptsize]{WiFi, UDP} (e.west);
+    \draw[inkflecha] (r.south east) -- node[below left, font=\scriptsize]{código en la PC} (s.west);
+  \end{tikzpicture}
+
+  \vspace{2mm}
+  \begin{itemize}
+    \setlength{\itemsep}{0.3em}
+    \item \textbf{Real}: orden por WiFi cada 20 ms; la ESP32 contesta el reporte.
+    \item \textbf{Simulación}: todo dentro de la PC; la misma orden se pasa por código.
+    \item El reporte («ya llegué», «tengo algo») entra a la red como parte de sus 23 números.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Cómo ve el maestro: los códigos}
+  \begin{columns}[c]
+    \begin{column}{0.5\linewidth}
+      \begin{ventanat}{lo que ve el celular}
+        \centering\includegraphics[height=48mm, trim=420 20 420 20, clip]{codigos.jpg}
+      \end{ventanat}
+    \end{column}
+    \begin{column}{0.45\linewidth}
+      \centering
+      \begin{tabular}{ccc}
+        \includegraphics[width=13mm]{marca0.png} & \includegraphics[width=13mm]{marca12.png} & \includegraphics[width=13mm]{marca20.png} \\
+        \scriptsize cubo (0--5) & \scriptsize perímetro (10--17) & \scriptsize meta (20)
+      \end{tabular}
+      \vspace{2mm}
+      \raggedright
+      \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item Códigos \textbf{ArUco} $4\times4$: cada uno es un número.
+        \item \textbf{Perímetro}: escala y giro de la foto.
+        \item \textbf{Cubo}: su posición en mm. \textbf{Meta}: a dónde va.
+        \item De ahí salen los 23 números del maestro y la red.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{El maestro como diagrama}
+  \centering
+  \begin{tikzpicture}[node distance=5mm and 6mm, e/.style={caja, minimum width=20mm, minimum height=9mm, font=\scriptsize}]
+    \node[llena, minimum width=20mm, minimum height=9mm, font=\scriptsize] (b) {busca\\el objeto};
+    \node[e, right=of b] (v) {va sobre él\\en alto};
+    \node[e, right=of v] (j) {baja\\abierta};
+    \node[e, right=of j] (c) {cierra\\(espera 0.15 s)};
+    \node[e, right=of c] (s) {sube};
+    \node[e, below=11mm of s] (m) {va a la meta};
+    \node[e, left=of m] (d) {baja};
+    \node[e, left=of d] (a) {abre};
+    \node[llena, minimum width=20mm, minimum height=9mm, font=\scriptsize, left=of a] (f) {se aparta\\listo};
+    \draw[inkflecha] (b) -- (v); \draw[inkflecha] (v) -- (j); \draw[inkflecha] (j) -- (c); \draw[inkflecha] (c) -- (s);
+    \draw[inkflecha] (s) -- node[right, font=\scriptsize]{¿lo tiene? sí} (m);
+    \draw[inkflecha] (m) -- (d); \draw[inkflecha] (d) -- (a); \draw[inkflecha] (a) -- (f);
+    \draw[inkflecha, dashed] (s.north) -- ++(0,5mm) -| node[pos=0.25, above, font=\scriptsize]{no: abre y vuelve a buscar} (b.north);
+    \draw[inkflecha, dashed] (j.south) -- ++(0,-3mm) node[below, font=\scriptsize, align=center]{error > 6 mm:\\corrige};
+  \end{tikzpicture}
+
+  \vspace{4mm}
+  \small Cada caja es una combinación de \textbf{dónde}, \textbf{altura} y \textbf{pinza}: lo mismo que eligen las 11 salidas de la red.
+\end{frame}
+
+\begin{frame}[fragile]{El maestro: reglas que la red imita}
+  \begin{columns}[T]
+    \begin{column}{0.58\linewidth}
+\begin{ps}{las reglas del maestro}
+si está abajo, abierta y sobre el objeto:
+    si ya está en la meta → sigue
+    si ya se quedó quieta → cierra
+si está abajo y cerrada:
+    si no tiene nada o ya esperó → abre
+si está arriba y cerrada:
+    si lo tiene → ve a la meta
+    si no       → busca
+…
+\end{ps}
+    \end{column}
+    \begin{column}{0.37\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item Unas 12 reglas escritas a mano: si estoy así, haz esto.
+        \item Recibe \textbf{los mismos 23 números} que la red: la red puede aprenderlo todo.
+        \item La red empieza copiándolo; después lo supera porque aprende también de sus intentos.
+      \end{itemize}
+      \footnotesize Aquí, simplificadas.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Cómo se obtienen los datos de entrenamiento}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+\begin{ps}{cada 20 ms}
+x    = ve()          # 23 números
+bien = maestro(x)    # la respuesta correcta
+guarda (x, bien)     # un ejemplo
+
+si es la vuelta 0:
+    mueve con bien        # maneja el maestro
+si no:
+    mueve con decide(x)   # maneja la red
+\end{ps}
+\begin{ps}{qué se guarda}
+guarda la fila si:
+    la decisión cambió,  o
+    no es «sigue»,       o
+    es 1 de cada 8
+\end{ps}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{enumerate}
+        \setlength{\itemsep}{0.35em}
+        \item Un \textbf{ensayo}: objeto y meta al azar.
+        \item Cada 20 ms, el \textbf{maestro} dice qué haría con esos 23 números: es la \emph{etiqueta}.
+        \item Se guarda (entrada, etiqueta). De los «sigue» repetidos, solo 1 de cada 8.
+        \item Al final: ¿lo logró?, ¿en cuántos intentos?
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Explorar a propósito y repartir el trabajo}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+\begin{ps}{al tomar o dejar}
+punto += ruido al azar        # explorar
+recuerda (situación, punto)
+al final: ¿lo agarró? ¿dónde quedó?  → un ejemplo
+\end{ps}
+\begin{ps}{en paralelo}
+10 hilos a la vez: cada uno corre el siguiente
+ensayo en su propio mundo simulado
+\end{ps}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item Para \texttt{toma} y \texttt{deja} no hay maestro: se le \textbf{suma ruido} a la corrección (5 mm al inicio, 1 mm al final) y se anota qué pasó.
+        \item Así se ve qué correcciones funcionan y cuáles no: \textbf{prueba y error}.
+        \item Cada ensayo usa una semilla distinta: objeto, juego de engranes, WiFi y cámara cambian.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Los datos que obtenemos}
+  \centering
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Vuelta & Ensayos & Filas para \texttt{decide} & Agarres & Entregas & Tamaño \\
+    \midrule
+    0 (maestro) & 3000 & 396\,577 & 6\,407 & 5\,915 & 41 MB \\
+    1 & 2500 & 220\,247 & 3\,087 & 2\,767 & 23 MB \\
+    2 & 2500 & 203\,328 & 2\,995 & 2\,741 & 21 MB \\
+    3 & 2500 & 214\,844 & 3\,013 & 2\,739 & 22 MB \\
+    \midrule
+    \textbf{Total} & \textbf{10\,500} & \textbf{1\,034\,996} & \textbf{15\,502} & \textbf{14\,162} & \textbf{107 MB} \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{5mm}
+  \begin{itemize}
+    \setlength{\itemsep}{0.35em}
+    \item \textbf{Decisiones}: una fila por cada 20 ms = 23 números + 3 etiquetas del maestro.
+    \item \textbf{Intentos}: una fila por cada vez que toma o deja = situación + corrección usada + resultado.
+    \item Un millón de ejemplos de \textbf{10\,500 ensayos}, sin etiquetar a mano.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Una fila real de los datos}
+  \centering\footnotesize
+  \begin{tabular}{clcl}
+    \toprule
+    $x$ & valor & & qué significa \\
+    \midrule
+    0 & 1 & & sí hay objeto \\
+    1--2 & 1, 1 & & lejos de la meta; el objeto no está donde se pidió \\
+    3--5 & 0, 0, 1 & & altura actual: \textbf{alta} (120 mm) \\
+    6--8 & 0, 0, 1 & & pinza: \textbf{abierta} \\
+    9--13 & 0, 0, 0, 1, 0 & & haciendo: \textbf{busca} \\
+    14--17 & 1, 0.40, 0.25, 0.12 & & tiempos: quieto 0.2 s, dedo hace 0.5 s \\
+    18--22 & 1.2, 1, 0, 0, 1 & & a 120 mm, \textbf{llegó}; el objeto se movió más de 4 mm \\
+    \midrule
+    \multicolumn{4}{l}{\textbf{Etiqueta del maestro}: [1, 1, 2] = ve \textbf{al objeto}, a \textbf{85 mm}, con la pinza \textbf{abierta}.} \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{4mm}
+  \small Leída tal cual de la base de datos. La red ve solo los 23 números; tiene que aprender la etiqueta.
+\end{frame}
+
+\begin{frame}{Análisis: qué hay en un millón de filas}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+      \centering
+      \begin{tikzpicture}[x=0.045cm, y=0.42cm, font=\scriptsize]
+        \foreach \n/\v/\y in {sigue/94.1/0, al objeto/1.6/1, a la meta/1.5/2, busca/1.6/3, se aparta/1.2/4} {
+          \node[left] at (0,-\y) {\n};
+          \fill[ink] (0,-\y-0.32) rectangle (\v,-\y+0.32);
+          \node[right] at (\v,-\y) {\v\,\%};
+        }
+        \node[above right] at (0,0.4) {\textbf{dónde} (5 clases)};
+        \foreach \n/\v/\y in {piso/31.9/6.4, 85 mm/51.3/7.4, 120 mm/16.8/8.4} {
+          \node[left] at (0,-\y) {\n}; \fill[ink!55] (0,-\y-0.32) rectangle (\v,-\y+0.32); \node[right] at (\v,-\y) {\v\,\%}; }
+        \node[above right] at (0,-6) {\textbf{altura}};
+        \foreach \n/\v/\y in {cerrada/35.0/10.8, a medias/6.2/11.8, abierta/58.9/12.8} {
+          \node[left] at (0,-\y) {\n}; \fill[ink!30] (0,-\y-0.32) rectangle (\v,-\y+0.32); \node[right] at (\v,-\y) {\v\,\%}; }
+        \node[above right] at (0,-10.4) {\textbf{pinza}};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item El 94\,\% de las veces la respuesta es \textbf{«sigue»}: una red que siempre dijera «sigue» acertaría 94\,\% y no serviría.
+        \item Por eso las otras clases pesan \alert{3 veces más} en la pérdida (\texttt{w[1:] = 3}).
+        \item Altura y pinza están más repartidas: no necesitan peso.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Se obtienen una vez; se refinan muchas veces}
+  \centering
+  \begin{tikzpicture}[f/.style={caja, minimum width=30mm, minimum height=9mm, font=\scriptsize}, n/.style={llena, minimum width=16mm, minimum height=9mm, font=\scriptsize}]
+    \node[llena, minimum width=24mm, minimum height=9mm, font=\scriptsize] (g) at (0,-1.4) {\textbf{simulación}\\una vez por vuelta};
+    \node[f] (d) at (3.4,0) {\textbf{decisiones}\\1\,034\,996 filas};
+    \node[f] (i) at (3.4,-2.1) {\textbf{intentos}\\29\,664 de tomar y dejar};
+    \node[f] (ce) at (7.1,0) {clasificación\\(entropía cruzada)};
+    \node[f] (dj) at (7.1,-1.4) {regresión\\¿dónde quedó?};
+    \node[f] (j) at (7.1,-2.8) {J: ¿lo agarró?\\elige la mejor corrección};
+    \node[n] (D) at (10.2,0) {\textbf{decide}};
+    \node[n] (P) at (10.2,-1.4) {\textbf{deja}};
+    \node[n] (T) at (10.2,-2.8) {\textbf{toma}};
+    \draw[inkflecha] (g.north) |- (d.west); \draw[inkflecha] (g.south) |- (i.west);
+    \draw[inkflecha] (d) -- (ce); \draw[inkflecha] (ce) -- (D);
+    \draw[inkflecha] (i.east) -- ++(2mm,0) |- (dj.west); \draw[inkflecha] (i.east) -- ++(2mm,0) |- (j.west);
+    \draw[inkflecha] (dj) -- (P); \draw[inkflecha] (j) -- (T);
+  \end{tikzpicture}
+
+  \vspace{5mm}
+  \small Los datos se generan \textbf{una vez} por vuelta y se guardan; reentrenar o probar otra red no vuelve a simular.
+\end{frame}
+
+% ============================================================
+\section{Aprender a decidir: imitación}
+% ============================================================
+
+
+\begin{frame}{Las cinco redes del proyecto}
+  \centering
+  \small\begin{tabular}{lll}
+    \toprule
+    Red & Tamaño & Qué decide \\
+    \midrule
+    \textbf{decide} & $23 \to 64 \to 64 \to 11$ & qué hacer ahora \\
+    \textbf{toma} & $10 \to 48 \to 48 \to 2$ & mm a corregir al tomar \\
+    \textbf{deja} & $10 \to 64 \to 64 \to 2$ & mm a corregir al dejar \\
+    \textbf{J} & $12 \to 64 \to 64 \to 1$ & ¿lo agarraría así? (solo al entrenar) \\
+    \textbf{ojo} & convolucional, 10 capas & dónde está y su forma \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{5mm}
+  \begin{itemize}
+    \setlength{\itemsep}{0.35em}
+    \item Se \textbf{entrenan} en Python con PyTorch, con los datos del simulador.
+    \item Ya entrenadas, \textbf{corren en la laptop}, sin GPU, 50 veces por segundo.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{La red \textbf{decide} por dentro}
+  \centering
+  \begin{tikzpicture}[x=1mm, y=0.86mm,
+      neu/.style={circle, draw=ink, line width=0.7pt, minimum size=3.4mm, inner sep=0},
+      peso/.style={draw=inactive, line width=0.12pt},
+      lbl/.style={font=\tiny, text=ink}]
+    % entrada: 7 lugares (el 4 son puntos)
+    \foreach \i/\t in {1/{¿ve el cubo?},2/{distancia a la meta},3/{altura pedida},5/{¿llegó?},6/{¿tiene algo?},7/{¿se movió?}}{
+      \node[neu, fill=paper] (a\i) at (0,{(4-\i)*6.8}) {};
+      \node[lbl, anchor=east] at (-3,{(4-\i)*6.8}) {\t};}
+    \node at (0,0.8) {$\vdots$};
+    % dos capas ocultas: 9 lugares (el 5 son puntos)
+    \foreach \c/\x in {b/32,c/62}{
+      \foreach \i in {1,2,3,4,6,7,8,9} \node[neu, fill=ink] (\c\i) at (\x,{(5-\i)*6.2}) {};
+      \node at (\x,0.8) {$\vdots$};}
+    % salida: 11 neuronas en 3 grupos; gana la más alta de cada grupo
+    \foreach \i/\t/\g in {1/sigue/0,2/cubo/1,3/meta/0,4/busca/0,5/aparta/0,6/abajo/1,7/media/0,8/alta/0,9/cerrada/0,10/entreabierta/0,11/abierta/1}{
+      \pgfmathsetmacro\y{25.5-(\i-1)*4.5-(\i>5)*2.8-(\i>8)*2.8}
+      \ifnum\g=1 \node[neu, fill=ink] (d\i) at (92,\y) {}; \else \node[neu, fill=paper] (d\i) at (92,\y) {}; \fi
+      \node[lbl, anchor=west] at (95,\y) {\t};}
+    \begin{pgfonlayer}{background}
+      \foreach \i in {1,2,3,5,6,7} \foreach \j in {1,2,3,4,6,7,8,9} \draw[peso] (a\i) -- (b\j);
+      \foreach \i in {1,2,3,4,6,7,8,9} \foreach \j in {1,2,3,4,6,7,8,9} \draw[peso] (b\i) -- (c\j);
+      \foreach \i in {1,2,3,4,6,7,8,9} \foreach \j in {1,...,11} \draw[peso] (c\i) -- (d\j);
+    \end{pgfonlayer}
+    \foreach \a/\b/\t in {1/5/dónde,6/8/altura,9/11/pinza}
+      \draw[decorate, decoration={brace, amplitude=1.5mm}, line width=0.7pt] ($(d\a)+(19,2)$) -- node[right=2mm, font=\scriptsize\bfseries]{\t} ($(d\b)+(19,-2)$);
+    % títulos de capa
+    \foreach \x/\t/\n in {0/entrada/23,32/capa oculta/64,62/capa oculta/64,92/salida/11}
+      \node[font=\scriptsize, align=center] at (\x,34) {\t\\[-0.6mm]\textbf{\n}};
+  \end{tikzpicture}
+
+  \vspace{-1mm}
+  {\scriptsize Cada línea es un \textbf{peso} que se aprende: $23{\cdot}64 + 64{\cdot}64 + 64{\cdot}11 = 6\,272$ pesos.
+  Las negras de la salida ganan en su grupo: \emph{ve al cubo, abajo, abierta}.}
+\end{frame}
+
+\begin{frame}[fragile]{La entrada: 23 números}
+  \begin{columns}[T]
+    \begin{column}{0.53\linewidth}
+\begin{ps}{qué ve la red}
+x[0]      = ¿ve el objeto?
+x[1..2]   = distancia a la meta y al punto
+x[3..5]   = altura pedida    # una en 1
+x[6..8]   = pinza pedida     # una en 1
+x[9..13]  = hacia dónde iba  # una en 1
+x[14..17] = cuánto lleva así
+x[18..22] = altura, ¿llegó?, ¿en la meta?,
+            ¿tiene algo?, ¿se movió?
+\end{ps}
+    \end{column}
+    \begin{column}{0.42\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item \textbf{Lo que ve}: si hay objeto, qué tan lejos está de la meta.
+        \item \textbf{En qué va}: altura, pinza y destino actuales, en \emph{one-hot}.
+        \item \textbf{Tiempos}: desde el microswitch, desde que se detuvo, desde que movió el dedo.
+        \item \textbf{Del firmware}: \texttt{llego} y el microswitch.
+      \end{itemize}
+      \footnotesize Todo escalado a $[0, 1]$: dividir entre una medida típica y recortar a 1.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{La salida: tres decisiones}
+  \begin{columns}[T]
+    \begin{column}{0.58\linewidth}
+\begin{ps}{de la decisión a una orden}
+y = decide(x)                   # 11 números
+dónde  = el mayor de y[0..4]
+altura = el mayor de y[5..7]
+pinza  = el mayor de y[8..10]
+
+según dónde:
+  cubo   → punto = cubo + corrección de toma
+  meta   → punto = meta + corrección de deja
+  busca  → gira la base 90°
+  aparta → se hace 5 mm a un lado
+
+orden = giro y distancia del punto,
+        altura (24.5, 85 o 120 mm), pinza
+\end{ps}
+    \end{column}
+    \begin{column}{0.37\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.4em}
+        \item Las 11 salidas son \textbf{tres grupos}: 5 destinos, 3 alturas y 3 estados de pinza.
+        \item En cada grupo gana la mayor (\emph{argmax}).
+        \item El código traduce la decisión en la \textbf{orden} para el firmware: giro, distancia, altura y dedo.
+      \end{itemize}
+      \footnotesize La red no inventa coordenadas: elige \emph{qué hacer}, y el código sabe \emph{dónde} está todo.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Las redes de la etapa 1: capas, entradas y salidas}
+  \centering
+  \begin{tikzpicture}[x=1mm, y=1mm, every node/.style={font=\scriptsize}]
+    \foreach \y/\n/\ent/\hA/\hB/\sal/\que/\perd in {
+        39/decide/23/64/64/11/{5 dónde · 3 altura · 3 pinza}/{entropía cruzada},
+        27/toma/10/48/48/2/{mm de lado · mm adelante}/{la mejor según J},
+        15/deja/10/64/64/2/{mm de lado · mm adelante}/{Huber},
+        3/J/12/64/64/1/{¿lo agarra?}/{entropía cruzada}} {
+      \node[anchor=east, font=\small\bfseries] at (-2,\y) {\n};
+      \node[draw=ink, line width=0.8pt, fill=paper, minimum width=11mm, minimum height=8mm] (e\n) at (8,\y) {\ent};
+      \node[draw=ink, line width=0.8pt, fill=ink, text=paper, minimum width=13mm, minimum height=9mm, align=center] (a\n) at (30,\y) {\hA\\[-1mm]\tiny ReLU};
+      \node[draw=ink, line width=0.8pt, fill=ink, text=paper, minimum width=13mm, minimum height=9mm, align=center] (b\n) at (52,\y) {\hB\\[-1mm]\tiny ReLU};
+      \node[draw=ink, line width=0.8pt, fill=paper, minimum width=9mm, minimum height=8mm] (s\n) at (72,\y) {\sal};
+      \node[anchor=west, align=left, text width=34mm] at (79,\y+1.5) {\que};
+      \node[anchor=west, align=left, text=inactive, font=\tiny] at (79,\y-2.5) {pérdida: \perd};
+      \draw[inkflecha] (e\n) -- (a\n); \draw[inkflecha] (a\n) -- (b\n); \draw[inkflecha] (b\n) -- (s\n);
+    }
+    \node[font=\tiny, text=inactive] at (8,46) {entran}; \node[font=\tiny, text=inactive] at (41,46) {capas ocultas}; \node[font=\tiny, text=inactive] at (72,46) {salen};
+  \end{tikzpicture}
+
+  \vspace{1mm}
+  {\scriptsize Capas totalmente conectadas (\texttt{nn.Linear}). \textbf{decide} clasifica: en cada grupo gana el más alto. \textbf{toma} y \textbf{deja} dan milímetros ($\pm 9$). \textbf{J} solo sirve para entrenar \textbf{toma}.}
+\end{frame}
+
+\begin{frame}[fragile]{Construir las redes}
+  \begin{columns}[T]
+    \begin{column}{0.58\linewidth}
+\begin{py}{ia/decision/entrena.py}
+def red(*t):
+    return torch.nn.Sequential(*[m
+        for a, b in zip(t, t[1:])
+        for m in (torch.nn.Linear(a, b),
+                  torch.nn.ReLU())][:-1])
+
+D = red(OBS, 64, 64, 11)     # decide
+T = red(CTX, 48, 48, 2)      # toma
+P = red(CTX, 64, 64, 2)      # deja
+J = red(CTX+2, 64, 64, 1)    # ¿lo agarraría?
+for r in (T, P):             # empiezan en 0 mm
+    torch.nn.init.zeros_(r[-1].weight)
+    torch.nn.init.zeros_(r[-1].bias)
+\end{py}
+    \end{column}
+    \begin{column}{0.37\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item \texttt{red(23, 64, 64, 11)} arma capas lineales con ReLU entre ellas; la última sin ReLU (\texttt{[:-1]}).
+        \item \texttt{decide} tiene \textbf{6411 parámetros}: cabe de sobra en cualquier lado.
+        \item Las de milímetros empiezan diciendo \textbf{0}: al inicio no corrigen nada y no estorban.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Entrenar la red decide}
+  \begin{columns}[T]
+    \begin{column}{0.58\linewidth}
+\begin{py}{ia/decision/entrena.py}
+d = lee('v*.dec', OBS + 3)
+X, Y = d[:, :OBS], d[:, OBS:].long()
+w = torch.ones(5); w[1:] = 3.
+ce = torch.nn.functional.cross_entropy
+ajusta(D, X, lambda y, i:
+    ce(y[:, :5],  Y[i, 0], weight=w)  # dónde
+  + ce(y[:, 5:8], Y[i, 1])            # altura
+  + ce(y[:, 8:],  Y[i, 2]),           # pinza
+  6000)
+\end{py}
+    \end{column}
+    \begin{column}{0.37\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item Tres clasificaciones a la vez: se suman sus entropías cruzadas.
+        \item \texttt{w}: casi siempre la respuesta es «sigue». Los cambios valen \textbf{3 veces más}, o la red aprendería a no hacer nada.
+        \item 6000 pasos de entrenamiento.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{El ciclo de entrenamiento}
+  \begin{columns}[T]
+    \begin{column}{0.58\linewidth}
+\begin{py}{ia/decision/entrena.py}
+def ajusta(r, X, f, pasos, lr=2e-3,
+           lote=2048):
+    o = torch.optim.AdamW(r.parameters(), lr,
+                          weight_decay=1e-4)
+    h = torch.optim.lr_scheduler.OneCycleLR(
+            o, lr * 2, pasos)
+    for k in range(pasos):
+        i = torch.randint(len(X), (lote,))
+        l = f(r(X[i]), i)
+        o.zero_grad(); l.backward()
+        o.step(); h.step()
+\end{py}
+    \end{column}
+    \begin{column}{0.37\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item Una función para las cuatro redes: solo cambia la pérdida \texttt{f}.
+        \item Lotes de 2048 al azar.
+        \item \textbf{AdamW} con \emph{weight decay} pequeño.
+        \item \textbf{OneCycle}: el paso sube y luego baja; entrena rápido y termina fino.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{DAgger: quién maneja en cada vuelta}
+  \begin{columns}[T]
+    \begin{column}{0.53\linewidth}
+\begin{py}{ia/decision/entrena.py}
+RON = [(3000, 5, True),    # maneja el maestro
+       (2500, 3, False),   # maneja la red
+       (2500, 2, False),
+       (2500, 1, False)]
+for v, (n, mm, solo) in enumerate(RON):
+    # 1. juega n ensayos con la red actual
+    # 2. junta TODOS los datos de las vueltas
+    # 3. reentrena decide, toma y deja
+\end{py}
+      \vspace{1mm}
+      \footnotesize Si solo copia al maestro, nunca ve sus propios errores. Cuando la red maneja, llega a situaciones nuevas, y el maestro dice qué habría hecho \emph{ahí}.
+    \end{column}
+    \begin{column}{0.42\linewidth}
+      \centering\small
+      \begin{tabular}{ccc}
+        \toprule
+        Vuelta & Logrados & A la primera \\
+        \midrule
+        0 (maestro) & 91 \% & 48 \% \\
+        1 & 97 \% & 76 \% \\
+        2 & 98 \% & 80 \% \\
+        3 & 98 \% & 79 \% \\
+        \bottomrule
+      \end{tabular}
+      \vspace{2mm}
+
+      \raggedright\footnotesize Copia al maestro el 99.85\,\% de las veces, pero ya no comete los mismos tropiezos. La columna \texttt{mm}: cuánto explora al azar, de 5 a 1 mm.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Análisis: los datos mejoran en cada vuelta}
+  \begin{columns}[T]
+    \begin{column}{0.5\linewidth}
+      \centering
+      \begin{tikzpicture}[x=1.3cm, y=0.55cm, font=\scriptsize]
+        \draw[ink] (0,0) -- (3.4,0); \draw[ink] (0,0) -- (0,7.5);
+        \foreach \v/\e in {0/6.8, 1/3.7, 2/3.4, 3/3.3} {
+          \fill[ink] (\v+0.15,0) rectangle (\v+0.65,\e); \node[above] at (\v+0.4,\e) {\e};
+          \node[below] at (\v+0.4,0) {v\v}; }
+        \node[above right, align=left] at (0,7.5) {error al dejar (mm)};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\linewidth}
+      \centering\small
+      \begin{tabular}{ccc}
+        \toprule
+        Vuelta & Agarres buenos & A la primera \\
+        \midrule
+        0 & 96.0 \% & 48 \% \\
+        1 & 96.9 \% & 76 \% \\
+        2 & 97.7 \% & 80 \% \\
+        3 & 97.7 \% & 79 \% \\
+        \bottomrule
+      \end{tabular}
+      \vspace{3mm}
+
+      \raggedright\small Cada vuelta, la red maneja mejor, y sus datos son de \textbf{situaciones más parecidas} a las que vivirá: por eso el error al dejar baja a la mitad.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Un instante, de punta a punta}
+  \centering\footnotesize
+  \begin{tikzpicture}[node distance=2mm, every node/.style={font=\scriptsize, align=left}]
+    \node[caja, text width=105mm] (1) {\textbf{1. Cámara}: el cubo está en $x=120$, $y=-40$ mm, girado $20^\circ$.};
+    \node[llena, text width=105mm, below=of 1] (2) {\textbf{2. decide} recibe «lo veo, voy arriba, pinza abierta, quieto» y da \texttt{[1, 0, 2]}: \emph{ve al cubo, baja, pinza abierta}.};
+    \node[llena, text width=105mm, below=of 2] (3) {\textbf{3. toma} recibe «126 mm del centro, girado $20^\circ$, llega por la izquierda» y da $+2$ mm hacia afuera.};
+    \node[caja, text width=105mm, below=of 3] (4) {\textbf{4. Código}: giro $=\operatorname{atan2}(-40,120)=-18.4^\circ$, distancia $=126+2=128$ mm, altura $24.5$ mm.};
+    \node[caja, text width=105mm, below=of 4] (5) {\textbf{5. ESP32}: cinemática inversa → hombro, codo y muñeca; un pulso a cada servo cada 20 ms.};
+    \foreach \a/\b in {1/2,2/3,3/4,4/5} \draw[inkflecha] (\a) -- (\b);
+  \end{tikzpicture}
+\end{frame}
+
+% ============================================================
+\section{Aprender de sus intentos: correcciones}
+% ============================================================
+
+
+\begin{frame}{Qué entra a cada red}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \begin{ventanat}{decide: 23 números}\scriptsize
+      \begin{tabular}{@{}rl@{}}
+        1 & ¿ya ve el cubo? \\
+        2 & distancia del cubo a la meta \\
+        1 & distancia al punto al que fue \\
+        3 & altura pedida (una casilla en 1) \\
+        3 & pinza pedida (una casilla en 1) \\
+        5 & hacia dónde iba (una casilla en 1) \\
+        4 & tiempos: botón, quieto, pinza, orden \\
+        1 & altura real de la pinza \\
+        3 & ¿llegó?, ¿tiene algo?, ¿ya en la meta? \\
+      \end{tabular}\\[1mm]
+      Las categorías van en casillas de 0 y 1 (\emph{one-hot}): «buscar» (3) no es «más» que «ir al cubo» (1).
+    \end{ventanat}
+    \column{0.47\textwidth}
+    \begin{ventanat}{toma y deja: 10 números}\scriptsize
+      \begin{itemize}\setlength{\itemsep}{0.1em}
+        \item qué tan lejos del centro del brazo
+        \item de qué lado llega la pinza
+        \item cuánto está girado el cubo
+        \item cuánto falló el intento anterior (2)
+        \item en qué ángulo está la base
+        \item \textbf{deja} además: cómo lo tomó
+      \end{itemize}
+      Aprenden de \textbf{sus propios intentos}: se apunta unos mm al azar, se mira dónde quedó y se aprende la corrección. En la etapa 2 reciben la \textbf{forma} en vez del giro.
+    \end{ventanat}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{deja: aprender de dónde quedó}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+\begin{py}{ia/decision/entrena.py}
+x = p[:, 1:1+CTX]   # contexto (10)
+c = p[:, -4:-2]     # corrección que usó
+r = p[:, -2:]       # dónde quedó
+q = (c - r) / .005  # la que debió usar
+ajusta(P, x, lambda y, i:
+    huber_loss(y, q[i], delta=.4), 4000)
+\end{py}
+      \ejemplo{Corrigió +2 mm y quedó 3 mm pasado.\\
+               La buena era $2 - 3 = $ \textbf{$-1$ mm}.}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.4em}
+        \item Un cubo tomado en diagonal gira en la pinza y queda hasta 8 mm corrido.
+        \item Cada entrega deja una pareja: \emph{lo que corregí} $\to$ \emph{dónde quedó}. No hace falta maestro.
+        \item \textbf{Huber}: cuadrática si el error es chico, lineal si es grande; un tropiezo raro no arruina el promedio.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{toma: elegir la corrección con más éxito}
+  \begin{columns}[T]
+    \begin{column}{0.58\linewidth}
+\begin{py}{ia/decision/entrena.py}
+# J: ¿lo agarró con esta corrección? (sí/no)
+ajusta(J, z, lambda y, i:
+    bce_with_logits(y, g[i]), 4000)
+e = torch.linspace(-1.2, 1.2, 13)
+G = torch.cartesian_prod(e, e)  # 169 opciones
+s = torch.stack([sigmoid(J(x, k))
+      - .01 * k.pow(2).sum() for k in G], 1)
+m = torch.softmax(s / .01, 1) @ G
+ajusta(T, x, lambda y, i:
+    mse_loss(y, m[i]), 3000)
+\end{py}
+    \end{column}
+    \begin{column}{0.37\linewidth}
+      Al tomar no hay «dónde quedó»: solo \textbf{lo agarró o no}.
+      \begin{enumerate}
+        \setlength{\itemsep}{0.35em}
+        \item \texttt{J} aprende la probabilidad de agarrarlo con cada corrección.
+        \item Se prueban 169 correcciones ($\pm 6$ mm); gana la más probable, castigando moverse de más.
+        \item \texttt{toma} aprende a dar esa respuesta directo.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================
+\section{Ver sin códigos: visión}
+% ============================================================
+
+
+\begin{frame}{La red Ojo, en esquema}
+  \centering
+  \begin{tikzpicture}[x=1mm, y=1mm, every node/.style={font=\tiny, align=center}]
+    \bloque{f}{(0,20)}{22}{paper}{ink}  \node at (0,20) {foto\\$3{\times}160{\times}160$};
+    \bloque{a}{(22,20)}{16}{ink}{paper} \node[text=paper] at (22,20) {12\\$80{\times}80$};
+    \bloque{b}{(40,20)}{12}{ink}{paper} \node[text=paper] at (40,20) {24\\$40^2$};
+    \bloque{c}{(56,20)}{8}{ink}{paper}  \node[text=paper] at (56,20) {48\\$20^2$};
+    \bloque{d}{(72,20)}{12}{ink}{paper} \node[text=paper] at (72,20) {24\\$40^2$};
+    \bloque{e}{(90,20)}{16}{ink}{paper} \node[text=paper] at (90,20) {12\\$80^2$};
+    \bloque{m}{(110,20)}{16}{paper}{ink} \node at (110,20) {máscara\\$80{\times}80$};
+    \draw[inkflecha] (f) -- (a); \draw[inkflecha] (a) -- (b); \draw[inkflecha] (b) -- (c);
+    \draw[inkflecha] (c) -- (d); \draw[inkflecha] (d) -- (e); \draw[inkflecha] (e) -- (m);
+    \draw[inkflecha, dashed] (b.south) -- ++(0,-6) -| node[pos=0.25, below]{se suma (atajo)} (d.south);
+    \draw[inkflecha, dashed] (a.south) -- ++(0,-10) -| node[pos=0.25, below]{se suma (atajo)} (e.south);
+    \foreach \x/\t in {11/{conv /2}, 31/{conv /2}, 48/{conv /2\\dilatada}, 64/{sube ×2}, 81/{sube ×2}, 100/{conv}} \node[text=inactive] at (\x,34) {\t};
+    \node[caja, minimum width=0mm, font=\scriptsize] (l) at (110,-2) {\texttt{lee()}: hay, $x$, $y$,\\ancho, giro, punta};
+    \draw[inkflecha] (m) -- (l);
+  \end{tikzpicture}
+
+  \vspace{0mm}
+  {\scriptsize Baja la resolución para entender \emph{qué} hay y la sube para decir \emph{dónde}: cada píxel de la máscara dice si ahí está el objeto; los atajos regresan el detalle fino. Se entrena con fotos simuladas cuya silueta ya se conoce (entropía cruzada por píxel). Error con objetos nunca vistos: 1.4 mm.}
+\end{frame}
+
+\begin{frame}[fragile]{La red Ojo, en PyTorch}
+  \begin{columns}[T]
+    \begin{column}{0.56\linewidth}
+\begin{py}{ia/vision/vision.py}
+c = lambda a, b, e=1, d=1: nn.Conv2d(a, b, 3, e, d, d)
+s.a = c(3, 12, 2)                    # 160 -> 80
+s.b = c(12, 24, 2); s.b2 = c(24, 24) # -> 40
+s.c = c(24, 48, 2); s.c2 = c(48, 48) # -> 20
+s.c3 = c(48, 48, 1, 2)               # dilatada
+s.d = c(48, 24); s.d2 = c(24, 24)
+s.e = c(24, 12); s.f = c(12, 1)      # 1 canal
+
+a = r(s.a(x)); b = r(s.b2(r(s.b(a))))
+c = r(s.c3(r(s.c2(r(s.c(b))))))
+d = r(s.d2(r(s.d(u(c))) + b))        # + atajo
+return s.f(r(s.e(u(d))) + a)         # + atajo
+\end{py}
+    \end{column}
+    \begin{column}{0.39\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item Entra la arena enderezada: $160 \times 160$ a color (384 mm).
+        \item \textbf{Baja} a $20 \times 20$ para entender la escena; \textbf{sube} (\texttt{u}) a $80 \times 80$ para marcar píxeles.
+        \item Los \textbf{atajos} (\texttt{+ b}, \texttt{+ a}) devuelven el detalle fino: forma de U-Net.
+        \item Sale una \textbf{máscara}: qué tan probable es que cada píxel (4.8 mm) sea objeto.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Los datos de la visión: fotos que nunca se repiten}
+  \begin{columns}[T]
+    \begin{column}{0.56\linewidth}
+\begin{py}{ia/vision/vision.py · Lote.da()}
+f = s.f[i % len(s.f)]; f.varia()  # luz, color
+a = r.uniform(0, 6.28)            # dónde
+ra = r.uniform(.103, .169)
+g = r.uniform(0, 6.28)            # girado
+hay = r.random() > .08            # 8 % vacía
+q = [brazo en postura al azar, objeto en
+     (ra cos a, ra sin a), girado g]
+I[i] = f.toma(q)                  # la foto
+if hay: Y[i] = f.planta(q)        # la máscara
+\end{py}
+    \end{column}
+    \begin{column}{0.39\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.4em}
+        \item Cada foto llega con su respuesta correcta: no hay que etiquetar nada a mano.
+        \item Cambia luz, colores, postura del brazo (que a veces tapa el objeto) y fotos sin objeto.
+        \item 3000 fotos nuevas por ronda.
+        \item 30 objetos para entrenar; \textbf{6 apartados} que la red nunca ve.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Entrenar Ojo}
+  \begin{columns}[T]
+    \begin{column}{0.56\linewidth}
+\begin{py}{ia/vision/vision.py}
+for b in torch.randperm(len(I)).split(48):
+    t = torch.from_numpy(Y[b]).float() / 255
+    l = binary_cross_entropy_with_logits(
+          r(prepara(I[b]))[:, 0], t,
+          pos_weight=torch.tensor(4.))
+    o.zero_grad(); l.backward()
+    clip_grad_norm_(r.parameters(), 1.)
+    o.step()
+\end{py}
+      \vspace{1mm}
+      \footnotesize \texttt{pos\_weight=4}: el objeto ocupa pocos píxeles; sin esto, decir «todo es piso» casi siempre acierta.
+    \end{column}
+    \begin{column}{0.39\linewidth}
+      \centering\small
+      \begin{tabular}{ccc}
+        \toprule
+        Ronda & Lo encuentra & Error \\
+        \midrule
+        1 & 85.3 \% & 5.4 mm \\
+        5 & 98.5 \% & 3.5 mm \\
+        10 & 97.8 \% & 1.4 mm \\
+        14 & 98.3 \% & 1.3 mm \\
+        \bottomrule
+      \end{tabular}
+      \vspace{2mm}
+
+      \raggedright\footnotesize Medido siempre con los 6 objetos que nunca vio.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{De la máscara a números}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+\begin{py}{ia/vision/vision.py}
+p = sigmoid(y)              # máscara 80 x 80
+w = p.sum()                 # área
+mx = (p * x).sum() / w      # centro
+my = (p * y).sum() / w
+dx, dy = x - mx, y - my
+xx = (p * dx * dx).sum() / w   # 2o momento
+yy = (p * dy * dy).sum() / w
+xy = (p * dx * dy).sum() / w
+c3 = (p * (dx**3 - 3*dx*dy**2)).sum() / w
+s3 = (p * (3*dx**2*dy - dy**3)).sum() / w
+\end{py}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item \textbf{Centro}: promedio de los píxeles.
+        \item \textbf{Ancho}: 2.º momento; un rectángulo de ancho $a$ da $a^2/12$.
+        \item \textbf{Punta}: 3.er momento, $(dx + i\,dy)^3$.
+      \end{itemize}
+      \ejemplo{Cubo de 30 mm: $\overline{x^2} = 900/12 = 75$ mm²\\
+               $\Rightarrow a = \sqrt{12 \cdot 75} = $ \textbf{30 mm}.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{¿Por qué el tercer momento?}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+\begin{ps}{hacia dónde apunta}
+si la punta es corta:
+    regresa nada              # no es puntiagudo
+a = ángulo de la punta − 3 × ángulo del brazo
+regresa a / 3                 # de 0 a 120°
+\end{ps}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.4em}
+        \item En figuras simétricas (cuadrado, círculo, hexágono), $(dx + i\,dy)^3$ \textbf{se cancela}: da 0.
+        \item En un triángulo no: su ángulo, dividido entre 3, dice hacia dónde apunta la punta (se repite cada 120°).
+        \item Se mide \textbf{respecto a la base}: así la red sabe si la pinza va a resbalar.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================
+\section{Encontrar trucos: evolución}
+% ============================================================
+
+
+\begin{frame}[fragile]{La maniobra: 5 genes}
+  \begin{columns}[T]
+    \begin{column}{0.56\linewidth}
+\begin{ps}{la maniobra}
+5 genes → dos puntos a, b y una apertura
+1. ve a «a», a media altura, con esa apertura
+2. baja
+3. barre hasta «b»
+4. sube
+5. vuelve a mirar
+\end{ps}
+    \end{column}
+    \begin{column}{0.39\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.4em}
+        \item En ciertos giros, el triángulo \textbf{resbala} de la pinza.
+        \item La maniobra: bajar junto a él en el punto $a$, barrerlo hasta el punto $b$ y subir.
+        \item Genes: $a$ (2), $b$ (2) y qué tan abierta va la pinza (1).
+        \item No hay gradiente: el resultado es sí o no, no hay derivada.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Cada generación}
+  \begin{columns}[T]
+    \begin{column}{0.56\linewidth}
+\begin{ps}{cada generación}
+población = promedio + ancho × ruido
+prueba a cada uno:
+    nota = 1 − t/40 si lo agarró, si no 0
+mejores = el 25 % con más nota
+promedio ← se acerca 70 % al de los mejores
+ancho    ← 40 % el de antes + 60 % el de los mejores
+\end{ps}
+    \end{column}
+    \begin{column}{0.39\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item Cada maniobra se prueba \textbf{4 veces}, en triángulos distintos.
+        \item Nota: lo agarró a la primera, y más si fue rápido.
+        \item El mejor 25\,\% define el nuevo promedio y la nueva dispersión (\emph{método de entropía cruzada}).
+        \item \texttt{max(0.06)}: nunca deja de explorar del todo.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Lo que encontró}
+  \begin{columns}[T]
+    \begin{column}{0.55\linewidth}
+      \begin{itemize}
+        \setlength{\itemsep}{0.45em}
+        \item Genes finales: \texttt{[-1.00, -0.54, 1.03, -0.27, -0.70]}.
+        \item Traducido: bajar \textbf{a un lado} del triángulo, con la pinza casi cerrada, y \alert{barrerlo de lado} para girarlo a una posición buena.
+        \item Nadie le dijo que hiciera eso: solo cuál era la nota.
+      \end{itemize}
+      \vspace{3mm}
+      \centering
+      \begin{tabular}{lcc}
+        \toprule
+        Triángulo nunca visto & antes & después \\
+        \midrule
+        Logrado & 86 \% & 97 \% \\
+        A la primera & 52 \% & \textbf{91 \%} \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.4\linewidth}
+      \begin{ventanat}{120 brazos aprendiendo a la vez}
+        \centering\includegraphics[width=0.85\linewidth]{evolucion.png}
+      \end{ventanat}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================
+\section{Resultados}
+% ============================================================
+
+
+\begin{frame}{Cómo medimos}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \begin{ventanat}{la prueba}\scriptsize
+      \begin{itemize}\setlength{\itemsep}{0.2em}
+        \item \textbf{300 casos nuevos}: ninguno se usó al entrenar (otras semillas al azar).
+        \item \textbf{Los mismos 300} para el algoritmo y para la red.
+        \item En cada caso se sortean la posición y el giro del cubo, el retraso del WiFi (4--24 ms), paquetes perdidos (hasta 4\,\%) y el error de la cámara (ruido y 70--190 ms de retraso).
+        \item Dos niveles de juego en los engranes: 1.5° y 4°.
+      \end{itemize}
+    \end{ventanat}
+    \column{0.46\textwidth}
+    \begin{ventanat}{qué contamos}\scriptsize
+      \textbf{En su lugar}: termina y el cubo queda a menos de 8.5 mm del centro de la meta, en menos de 2 minutos.\\[1mm]
+      \textbf{A la primera}: lo logra sin reintentar.\\[1mm]
+      \textbf{Tiempo}: desde que empieza hasta soltarlo.\\[1mm]
+      \textbf{Error al dejarlo}: distancia del cubo al centro de la meta.
+    \end{ventanat}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Red contra algoritmo: los mismos 300 cubos}
+  \centering
+  \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{juego de 1.5°} & \multicolumn{2}{c}{juego de 4°} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    & algoritmo & red & algoritmo & red \\
+    \midrule
+    Cubos en su lugar & 299 & \textbf{300} & 275 & \textbf{300} \\
+    A la primera & 66 \% & \textbf{83 \%} & 59 \% & \textbf{76 \%} \\
+    Tiempo promedio & 10.9 s & \textbf{8.0 s} & 10.9 s & \textbf{8.8 s} \\
+    Error al dejarlo & 3.1 mm & \textbf{1.7 mm} & 3.1 mm & \textbf{2.4 mm} \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{6mm}
+  \begin{itemize}
+    \setlength{\itemsep}{0.3em}
+    \item Con engranes más flojos, el algoritmo \textbf{se cae} y la red casi no.
+    \item Siendo honestos: parte de la rapidez viene de reglas nuevas, no solo de la red.
+  \end{itemize}
+\end{frame}
+
+% ============================================================
+\section{Conclusiones}
+% ============================================================
+
+
+\begin{frame}{Conclusiones}
+  \begin{enumerate}
+    \setlength{\itemsep}{0.55em}
+    \item \textbf{Datos sin etiquetar a mano}: un maestro en simulación generó una base de datos de un millón de ejemplos.
+    \item \textbf{Copiar no basta}: con DAgger la red ve sus propios errores; entregar a la primera sube de 48\,\% a 79\,\%.
+    \item \textbf{Lo que las reglas no prevén se aprende}: con engranes flojos (4°), la red deja 300 de 300 cubos; el algoritmo, 275.
+    \item \textbf{Combinar técnicas}: cada red resuelve una parte chica ---decidir, corregir, ver--- y la evolución encuentra lo que nadie programó. Corren 50 veces por segundo, sin GPU.
+    \item \textbf{Repartir el trabajo}: la IA decide; la geometría y el firmware garantizan que sea seguro, como en la industria.
+  \end{enumerate}
+  \vspace{2mm}
+  \small La hipótesis se cumple \textbf{en simulación}; falta comprobarla en el brazo real.
+\end{frame}
+
+\begin{frame}{Limitaciones}
+  \begin{itemize}
+    \setlength{\itemsep}{0.45em}\small
+    \item \textbf{Todo está medido en simulación.} El juego de los engranes, el retraso y el ruido de la cámara son \emph{estimados}; en el brazo real pueden ser otros.
+    \item La cámara se supone \textbf{calibrada} (±1 mm); esa calibración sin códigos aún no existe.
+    \item Objetos de \textbf{19 a 38 mm}, uno a la vez, que contrastan con el piso.
+    \item \textbf{decide} copia al maestro el 99.85\,\% de las veces: no decide mejor que él. La mejora viene de las \textbf{correcciones} aprendidas y de DAgger.
+    \item Parte de la rapidez viene de reglas nuevas, no solo de la red.
+    \item Solo puede elegir entre \textbf{45 movimientos}.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Trabajo futuro}
+  \begin{enumerate}
+    \setlength{\itemsep}{0.8em}
+    \item Terminar de imprimir y \textbf{armar} el brazo.
+    \item Cargar el firmware y \textbf{calibrar} los servos y la cámara.
+    \item Probar con fotos reales y reentrenar \texttt{Ojo} con ellas.
+    \item Dejar el cubo a la primera más seguido (hoy 76--83\,\%): darle a \texttt{deja} cómo quedó el objeto en la pinza.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Referencias}
+  \small
+  \begin{itemize}
+    \setlength{\itemsep}{0.5em}
+    \item S. Ross, G. Gordon y D. Bagnell. \emph{A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning} (DAgger). AISTATS, 2011.
+    \item O. Ronneberger, P. Fischer y T. Brox. \emph{U-Net: Convolutional Networks for Biomedical Image Segmentation}. MICCAI, 2015.
+    \item R. Rubinstein. \emph{The Cross-Entropy Method for Combinatorial and Continuous Optimization}. 1999.
+    \item E. Todorov, T. Erez e Y. Tassa. \emph{MuJoCo: A physics engine for model-based control}. IROS, 2012.
+    \item I. Loshchilov y F. Hutter. \emph{Decoupled Weight Decay Regularization} (AdamW). ICLR, 2019.
+  \end{itemize}
+\end{frame}
+
+\inkfinal{{\Huge\bfseries Gracias}\par\vspace{4mm}{\large ¿Preguntas?}\par\vspace{8mm}\includegraphics[width=30mm]{qr_datos.png}\par\vspace{2mm}{\small Simula un cubo y mira sus datos: \textbf{datos.jowlab.com}}}
+
+
+
+\end{document}

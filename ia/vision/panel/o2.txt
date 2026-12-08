@@ -1,0 +1,1 @@
+/home/jowl/Documents/IA_esfm/brazo-robot/ia/vision/panel/p2.xml 2.200e-05 2.200e-05 2.361e-23 -7.871e-24 2.152e-24

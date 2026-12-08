@@ -1,0 +1,48 @@
+# Se generan: compilar, instalar o correr los guiones los vuelve a crear
+simulador/target/
+web/node_modules/
+web/.next/
+web/out/
+web/out-datos/
+web/out-laptop/
+web/tsconfig.tsbuildinfo
+web/next-env.d.ts
+presentacion/build/
+presentacion/**/build/
+__pycache__/
+*.pyc
+# Base de datos generada por el simulador (207 MB): se queda en el disco, fuera de git.
+# Se rehace con ia/decision/entrena.py e ia/vision/vision.py (ver README.md)
+ia/decision/datos/
+ia/vision/datos/
+viejo/etapa2_agarre_sin_direccion/datos/
+# Auxiliares de LaTeX
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.out
+*.toc
+*.nav
+*.snm
+*.synctex.gz
+
+# Clave del WiFi de la ESP32 (se copia de secretos.h.ejemplo)
+firmware_esp32/brazo/secretos.h
+
+# Notas de trabajo internas (rutas y direcciones privadas): no se entregan
+CONTEXTO.md
+
+# No van en esta entrega
+web/
+docs/
+viejo/
+presentacion/clase/
+presentacion/clase_brazo.pdf
+presentacion/apunte/
+presentacion/apunte_brazo.pdf
+
+# Entorno Nix propio de la laptop (no hace falta para correrlo)
+flake.nix
+flake.lock
+.venv/

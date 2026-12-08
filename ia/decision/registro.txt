@@ -1,0 +1,8 @@
+0 3000 cubos: 2718 logrados, 1447 a la primera, 2.14 intentos
+vuelta 0: imita 99.70 %, agarres 6407 (96 % bien; con la mejor corrección 100 %), entregas 5915, resto 0.064
+1 2500 cubos: 2426 logrados, 1909 a la primera, 1.46 intentos
+vuelta 1: imita 99.74 %, agarres 9494 (96 % bien; con la mejor corrección 100 %), entregas 8682, resto 0.071
+2 2500 cubos: 2449 logrados, 1999 a la primera, 1.20 intentos
+vuelta 2: imita 99.82 %, agarres 12489 (97 % bien; con la mejor corrección 100 %), entregas 11423, resto 0.075
+3 2500 cubos: 2441 logrados, 1963 a la primera, 1.55 intentos
+vuelta 3: imita 99.85 %, agarres 15502 (97 % bien; con la mejor corrección 100 %), entregas 14162, resto 0.077
